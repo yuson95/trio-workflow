@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.14.0 (2026-12-08)
+
+From two weeks of one project's work: 18 code reviews, 9 with a FAIL, 20 defects that blocked a merge, and the decision trails of 7 lines of work. 13 of the 20 defects sat on a path or a reader nobody had listed. Builders spent 20–30% of each line's span building; the rest went to reviews and waiting, and about 13 heavy runs were lost to a wrong environment. The operator asked to write all eight lessons in.
+
+- **Impact lines** (planning.md A step 5, the plan template, B step 4; builder.md kickoff; review.md plan stop and step 3; `check_plan.py` requires `Impact` / `影响`): a requirement that computes numbers, changes stored state or a shown status lists its write points, every reader, every producing path and the sequences to walk, each with its test or probe. The reviewer probes one input per path and searches for every reader. One status code was fixed reader by reader over three rounds; 8 other defects sat on entry points or edit sequences nobody had tested.
+- **Convergence** (review.md merge gate and B, planning.md, builder.md step 8): a `FAIL` needs a failed acceptance case, a medium or high regression the branch brings (false assurance included), a structure regression or a broken scope rule; everything else is a NOTE. A fix round only fixes. A recognition rule gets a bounded corpus at stop 1. One hard part per batch, and work that passed review merges without waiting for it. On the project, a line that took six review rounds before these rules was followed by lines that passed in one or two.
+- **Environment before the lock** (`heavy_lock.py`, builder.md step 5, `0_RULES` templates): `run` and `run-steps` refuse with exit 5, without taking the lock, when a required variable is missing or wrong or a forbidden one is set (`--require-env`, `--forbid-env`, `require_env` / `forbid_env` in steps files, a project file named by `TRIO_HEAVY_ENV`).
+- **Load during heavy runs** (`heavy_lock.py status --exit-code`, builder.md step 5, `0_RULES` templates): workers check whether a heavy run is on and lower their quick checks' parallelism or wait. Quick checks beside a full check made it three times slower and failed it three times on load timeouts.
+- **Append-only files** (planning.md A step 8, builder.md step 6): keep each side's own entries in a merge; a file that conflicted in two merges gets a merge tool in the next plan's first batch. One manifest conflicted in about 35 merges and once lost creation times.
+- **Short flow file, metrics at merge** (review.md step 8, merge.md, `00_FLOW` templates): §0 keeps one or two lines per line of work and every review adds one log line. The `METRICS.tsv` row moves from cleanup to every merge: 0.12.0 put it in cleanup, and five merges in a row skipped cleanup, so no row was ever written.
+- **Fresh re-reviews** (review.md Independence): a re-review asked for in the session that wrote the fix instructions gets a fresh-session prompt first; a fix the reviewer prescribed gets a second opinion on overcorrection. A reviewer judging its own prescribed rule let an over-blocking fix through, which cost one more batch.
+- **Material copied from logs** (builder.md stop material, review.md step 2): counts, durations and SHAs come from the log's summary line; a claim that a test guards a path names its break record, or it counts as `NOT_RUN`. Four stop materials had wrong numbers or an unbacked guard claim.
+
+Cleanup, at the operator's request to remove outdated rules, text and code and to tidy the structure:
+
+- **One home per rule.** Requirement fields live in planning.md A step 5, the kickoff in builder.md step 3, reading and reporting in SKILL.md §6, the no-attribution rule in SKILL.md §4. review.md, layers.md, planning.md B step 4 and builder.md point there instead of repeating them; each new field used to need four edits.
+- **Named limits.** builder.md "Token rules" 1–10 became "Limits" with named parts (Lead session, Sizes, Worker lifetime, Message budget, Usage). References use the names, so removing a rule no longer renumbers the rest. Reading rules that repeated SKILL.md §6 are gone.
+- **Contradictions fixed.** prs.md allows a merge on `PASS+NOTES`, as merge.md does. The `00_START_HERE` templates send walkthrough findings to the reviewer and let the reviewer restart the service. The `00_FLOW` templates have one log (§8), not two. The `0_RULES` templates keep only the project's choices and point to the skill for generic behaviour. SKILL.md's "External facts" rule is no longer worded for one domain, and bootstrap's example no longer uses one project's port.
+- **Install.** Copy mode puts Codex's copy into `~/.agents/skills`, the folder Codex reads. Both install ways write the same folders, so the docs say one way per machine.
+- **Scripts.** `check_plan.py` answers `--help` and reports an unreadable plan instead of crashing.
+- **Plates.** The 0.4 version label is gone. The last stations read Merge (reviewer) and Handoff doc (builder) instead of Retro and Plan PR; a plan PR exists only in PR mode.
+- **README.** One audience list, one install command (the Quickstart links to Install), script rows without thresholds, the layers section cut to a pointer, and CI wording that matches `tests.yml`.
+
 ## 0.13.0 (2026-11-28)
 
 A reserve is worth keeping only while it has a use. The 3% pause line lets the lead stop cleanly and leaves the operator and the reviewer some use of a window they share; a weekly window that runs dry locks everyone out for days. Within a day of a window's reset, though, the reserve expires unused. The operator asked to run each window down to 0.1%, then chose to keep the 3% where a long wait would follow.

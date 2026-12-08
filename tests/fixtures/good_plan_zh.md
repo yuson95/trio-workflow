@@ -11,6 +11,8 @@
 - 现状（出处）：`web/summary.js` renderTotals
 - 你会看到：摘要表最后一行是“合计 1,234 MWh”
 - 不变量：任何项目的全年合计都等于各月之和；`tests/test_summary.py` test_total_matches_months，用生成的项目检查
+- 期望值：各月 100、200、934 MWh，合计 1,234 MWh；手算
+- 影响：写入点 `summary.py:yearly_total`；读者是摘要页、CSV 导出和 PDF 报告；来源路径是各月数据和导入的全年值；操作顺序：复制项目后重开摘要；`tests/test_summary.py` test_every_reader_shows_the_total
 - 单元验证：`tests/test_summary.py` 新增 test_yearly_total
 - 实际操作验证：打开合成项目的摘要页并截图，合计行出现即通过
 - 走查：需要

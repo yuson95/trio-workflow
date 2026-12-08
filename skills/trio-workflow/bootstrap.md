@@ -35,7 +35,7 @@ Role: whichever agent the operator names as reviewer. The goal is a working hand
 4. **Create the handoff directory** with the script, in the operator's language:
 
    ```bash
-   python <skill dir>/scripts/bootstrap_handoff.py --dir <handoff dir> --project <name> --reviewer <agent> --builder <agent> --lang zh --delivery local --service "port 8766"
+   python <skill dir>/scripts/bootstrap_handoff.py --dir <handoff dir> --project <name> --reviewer <agent> --builder <agent> --lang zh --delivery local --service "<port and restart method>"
    ```
 
    It writes `00_START_HERE.md`, `00_FLOW.md`, `0_RULES.md`, `PROMPTS.md` and `batch-notes/` from [templates/](templates/) (`en` or `zh`), and never overwrites an existing file. Then fill every remaining `<…>` in `0_RULES.md`: the check commands, the recipe path, the data root and the hotspot files.

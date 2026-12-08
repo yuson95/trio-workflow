@@ -3,8 +3,8 @@
 
 Checks:
   1. Every requirement block (### <ID> ... under the requirements section) has
-     a type, a "You see" line, invariants (or "none"), unit and live
-     verification, and a review gate;
+     a type, a "You see" line, invariants (or "none"), impact lines (or
+     "none"), unit and live verification, and a review gate;
      a review-gated requirement (gate other than "none") also needs a prototype.
   2. Every decision row has a default.
   3. In the batches table, no file is owned by two batches unless it is listed
@@ -25,6 +25,7 @@ LABELS = {
     "type": ("Type", "类型"),
     "you_see": ("You see", "你会看到"),
     "invariants": ("Invariants", "不变量"),
+    "impact": ("Impact", "影响"),
     "unit": ("Verify, unit", "单元验证"),
     "live": ("Verify, live", "实际操作验证"),
     "gate": ("Review gate", "走查"),
@@ -171,12 +172,19 @@ def _utf8_output():
 def main(argv=None):
     _utf8_output()
     paths = sys.argv[1:] if argv is None else argv
+    if paths[:1] in (['-h'], ['--help']):
+        print(__doc__.strip())
+        return 0
     if not paths:
         print(__doc__.strip(), file=sys.stderr)
         return 2
     total = 0
     for path in paths:
-        for line, message in check(path):
+        try:
+            problems = check(path)
+        except OSError as error:
+            problems = [(0, f"cannot read the plan ({error.strerror})")]
+        for line, message in problems:
             print(f"PLAN {path}:{line}: {message}")
             total += 1
     print("CHECK_PLAN ok" if total == 0 else f"CHECK_PLAN {total} problems")

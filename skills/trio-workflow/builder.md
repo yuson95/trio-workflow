@@ -21,25 +21,27 @@ Role: Builder. The lead coordinates, integrates and reports, and never writes th
 2. **Restate**: open the progress file with the operator's goal in your own words. Every worker kickoff repeats it.
 3. **Kick off each batch** with a fresh worker. The kickoff contains:
    - the goal, restated;
-   - the requirement IDs, their invariants and expected values, and the plan sections for this batch;
+   - the requirement IDs with the fields [planning.md](planning.md) A step 5 gives them (invariants, expected values, impact lines, corpus), and the plan sections for this batch;
    - the batch type and the inner playbook, from [layers.md](layers.md);
    - the files the worker may write (its owned files), and the files it must leave alone. A batch that reverses an existing behavior owns every test line and contract case that asserts the old behavior: rerun the census from the plan or request (planning.md A step 5) on the integration head first, since later batches may have added assertions. Code and tests that must change together go to one batch;
    - forbidden actions: push, merge into `main`, touching the operator's service or client data;
    - the evidence that proves done: commands with their expected output, live scenarios from the verification recipe, screenshots;
    - the previous handoff;
-   - the lifetime cap and the message budget (token rules 8 and 9).
+   - the worker's lifetime and message budget (Limits below).
 
    If you cannot name the evidence, the batch is not scoped yet. The worker starts by restating its goal, owned files and untouched files at the top of its handoff.
 4. **Start with one unit.** Take the first batch all the way through (kickoff, worker, verification, integration) before fanning out. A flawed kickoff then costs one worker instead of many.
 5. **Run in parallel by the plan's table.**
    - Start batches that have no dependency and no overlapping owned files together, up to the cap in `0_RULES` (default 3).
-   - Check usage before every fan-out and at every integration, and follow the verdict (token rule 10).
+   - Check usage before every fan-out and at every integration, and follow the verdict (Limits, Usage).
    - Each worker gets its own worktree on a short path outside the repo, and its own local branch.
    - One writer per file. A worker that needs another batch's file writes the request into its handoff, and the owner makes the change.
    - Heavy checks (full check, solver tests, browser suites, screenshot runs, timing runs, load reproduction) run one at a time, across every session on the machine, under the lock file named in `0_RULES`: `python <skill dir>/scripts/heavy_lock.py --lock <path> run --owner <session> --wait 7200 -- <command>`. Each run holds the lock alone, even against its own owner; commands that must run under one hold go into one steps file.
      - **Workers leave the waiting to the lead.** A worker runs a heavy check with `--wait 0`. When the lock is busy (exit 3), it writes the runs into `batch-notes/<batch>_heavy-steps.json` (command, log, expected summary lines; see `heavy_lock.py --help`), checks the file with `run-steps --dry-run`, and hands back `NEEDS_HEAVY_RUN` with the path. The lead runs the files in one queue at integration: `heavy_lock.py --lock <path> run-steps --owner <lead> --steps <file> --wait 7200`, reading only the `STEP` summary lines. A failed step goes to a fix worker with its log path.
      - A hung run must not hold the lock. `run` stops the command's whole process tree and releases the lock after 30 minutes without output, and exits 124. A command that writes to its own log file gets `--watch <log>`, so the log's growth counts as output. For a command that is legitimately quiet for longer, raise `--idle-minutes`; never turn it off for browser or screenshot runs.
      - An idle stop is a failed run: record it as `NOT_RUN` with the reason, find what hung, and rerun.
+     - **Check the environment before the lock.** `0_RULES` names the variables a heavy run needs and the ones it must not have. Pass them as `--require-env` and `--forbid-env`, put them in the steps file (`require_env`, `forbid_env`), or point `TRIO_HEAVY_ENV` at the project's rules file. The run then refuses with exit 5 before it takes the lock, instead of failing after a whole locked run.
+     - **Keep the load down during a heavy run.** Before a quick check, a worker runs `heavy_lock.py --lock <path> status --exit-code`. While it exits 3, a heavy run is on: the worker runs its quick check at the reduced parallelism `0_RULES` names, or waits. Workers testing beside a full check have made it three times slower and failed it on load timeouts.
 6. **Integrate each batch**:
    - **Ownership check**: compare the changed files with the batch's owned files and the append-only list.
      - A change outside them is taken out of the batch and passed to the owner as a request.
@@ -50,12 +52,12 @@ Role: Builder. The lead coordinates, integrates and reports, and never writes th
    - Then merge into `wip/<plan>`, update the progress file and the decision trail, and start the next batch.
    - In `pr` delivery mode, all of this happens through one batch PR into `wip/<plan>`: draft PR, CI on every push, the verifier's verdict on the PR, then a squash merge (see [prs.md](prs.md)).
 
-   Parallel batches merge in the order they finish. The later batch resolves conflicts, reruns the quick check and records the conflicting files and the resolution in its handoff.
+   Parallel batches merge in the order they finish. The later batch resolves conflicts, reruns the quick check and records the conflicting files and the resolution in its handoff. In an append-only file it keeps each side's own entries and does not regenerate the whole file.
 7. **Handle stalls by cause**: a smaller scope after a context or memory limit; the same kickoff after a dropped connection; a different model after a tool error. After two retries, drop the unit, replan around it and report it at the next stop. Judge a worker by its commits and outputs, not by its status text.
 8. **Keep moving between stops.**
    - A question that changes business meaning: proceed on the plan's default or the most conservative choice, log it, and report it at the next stop.
    - Stop early only for a blocker that halts all remaining work.
-   - Requests the operator gives you directly: do them, and mark them "operator's direct request" with the date in the stop material.
+   - Requests the operator gives you directly: do them, and mark them "operator's direct request" with the date in the stop material. During a fix round a new request waits for the next batch, unless the operator says to add it to this round ([review.md](review.md) B).
 9. **Verify in two passes.** A check either finds defects or proves the candidate the reviewer will see. A proof run before the code stops changing has to run again, so the two kinds run at different times.
    - **Discovery pass**, early: as soon as the batches that change a page or a form are integrated, and before any walkthrough in the middle of the plan:
      - capture the screenshot matrix and run the visual review ([ui-acceptance.md](ui-acceptance.md) §2–3);
@@ -76,7 +78,7 @@ Role: Builder. The lead coordinates, integrates and reports, and never writes th
     - write the stop material from the template, then reply with one line, "Reached stop N, material at <path>", and stop.
 11. **On "Review result at …RESULT.md"**: fix by ID on the same branch. Write a fix note per ID (what changed, how it was verified), then continue or stop for the re-review, as the RESULT says.
 
-Boundaries: pushing, merging into `main` and GitHub actions belong to the operator. Tests and live checks use synthetic data only; the operator's service port and client project folders stay untouched. Commits carry no AI attribution lines.
+Boundaries: [SKILL.md](SKILL.md) §4. The kickoff's forbidden actions bind the lead as well: the operator's service and client project folders stay untouched.
 
 ## Resume (session pickup)
 
@@ -105,53 +107,62 @@ Use this when the operator pastes the resume prompt or says "continue <plan>". I
 
 "Keep going" never triggers a pause.
 
-## Token rules
+## Limits
 
-Every model call resends the whole context of the agent that makes it. A call at 400k tokens of context costs about twice one at 200k, and a message costs two calls: one to send, one to wake the receiver. Rules 8 to 10 keep contexts small and calls few.
+Every model call resends the whole context of the agent that makes it: a call at 400k tokens of context costs about twice one at 200k, and a message costs two calls, one to send and one to wake the receiver. These limits keep contexts small and calls few. Reading and reporting follow [SKILL.md](SKILL.md) §6.
 
-1. One lead session per plan. The lead does not stop at a context cap: where its tool compacts the context automatically, it lets the tool compact, then re-reads the progress file, the last rows of the decision trail and the current batches' handoffs before its next action. State lives in files, so compaction loses nothing the plan needs, and a pause would only leave the work waiting for the operator. Only a tool that cannot compact pauses at its cap in rule 8 and continues in a fresh session through Resume; where the lead cannot open that session itself, it writes the resume prompt into the progress file and asks the operator once. When the builder tool changes mid-plan, update the caps in `0_RULES` to the new tool's row. Workers keep the lifetime in rule 8; the lead keeps only handoffs and summaries.
-2. A batch handoff is at most 30 lines and is saved as `batch-notes/<batch>_HANDOFF.md`. The next worker reads only that handoff.
-3. The progress file is at most 60 lines. After compaction or a break, read it first.
-4. Read `CURRENT_STATUS.md` first; open history files by name, only when needed.
-5. The quick check selects tests by changed paths. Report summary lines only; on failure, report only the test names and a few assertion lines.
-6. Write logs to files and report their paths. Read only the plan sections for this batch.
-7. Searches respect `.ignore`. Never read single-line giant files whole.
-8. **Worker lifetime.** A worker ends at the first of these:
-   - its batch is integrated;
-   - about 150 of its own tool calls. Wall time does not count, but a long wait costs as many calls as the tool needs to keep waiting (in Claude Code a command waits at most ten minutes), which is why heavy runs go back to the lead (step 5);
-   - its context passes the cap in `0_RULES`. Context grows at different rates per tool, so the defaults differ:
+### Lead session
 
-     | Builder tool | Context cap | Bug-fix or investigation batch |
-     | --- | --- | --- |
-     | Codex (starts near 30k, grows about 0.4k per call) | 150k | 250k |
-     | Claude Code (starts near 60k, grows about 1.8k per call) | 350k | 500k |
+One lead session per plan; it keeps only handoffs and summaries. Where its tool compacts the context, let it, then re-read the progress file, the last rows of the decision trail and the current batches' handoffs before the next action. A tool that cannot compact pauses at its cap (Worker lifetime) and continues in a fresh session through Resume; when the lead cannot open that session itself, it writes the resume prompt into the progress file and asks the operator once. When the builder tool changes mid-plan, update the caps in `0_RULES` to the new tool's row.
 
-     Bug-fix and investigation batches also get about 225 calls, because their value lies in the hypotheses they have built up. Where the lead cannot read a worker's context (Claude Code sub-agents), the call count governs and the context cap is the backstop.
+### Sizes
 
-   **Soft cap.** At about 80% of either limit, the worker starts no new unit. It finishes the current one to a green check and a commit, then ends. The cap itself is only the backstop: a worker that passes it mid-unit commits `wip:` on the batch branch and ends.
+A batch handoff is at most 30 lines, saved as `batch-notes/<batch>_HANDOFF.md`; the next worker reads only that handoff. The progress file is at most 60 lines; after compaction or a break, read it first.
 
-   The lead reads each worker's context with `usage_guard.py --threads` where the tool records it (Codex): `NEAR` marks the soft cap, `OVER` the cap. Elsewhere it goes by the call count in the worker's unit messages.
+### Worker lifetime
 
-   **Handover.** The worker updates its handoff at every unit end, so ending at any point loses at most one unit. The handoff names:
-   - what was tried and ruled out;
-   - the files the next worker should read first, with line ranges;
-   - the last quick-check log and the commit it ran on;
-   - for a bug fix or an investigation, the open hypotheses and the committed repro (a failing test or script, added early on the batch branch).
+A worker ends at the first of these:
+- its batch is integrated;
+- about 150 of its own tool calls. Wall time does not count, but a long wait costs as many calls as the tool needs to keep waiting (in Claude Code a command waits at most ten minutes), which is why heavy runs go back to the lead (step 5);
+- its context passes the cap in `0_RULES`. Context grows at different rates per tool, so the defaults differ:
 
-   **Successor.** The rest of the batch goes to a fresh worker. It reads the handoff and the read-first files, and restates the goal. If the branch head is the commit of the handoff's quick-check log, it reuses that log; otherwise it runs the quick check. Then it confirms the predecessor's claims with targeted checks on the real artifact before building on them. It does not repeat what the handoff rules out.
+  | Builder tool | Context cap | Bug-fix or investigation batch |
+  | --- | --- | --- |
+  | Codex (starts near 30k, grows about 0.4k per call) | 150k | 250k |
+  | Claude Code (starts near 60k, grows about 1.8k per call) | 350k | 500k |
 
-   **Batch size.** Size each batch so one worker finishes it in about 100 tool calls, well inside the limit. Split by module or test group, or by about 20 items of a list; never by theme alone ("fix every failure", "cover every endpoint"). A batch that needs a successor was cut too large: split what remains before handing it on, so each successor gets a batch it can finish. Never keep a worker alive to save its context.
-9. **Message budget.** A worker sends the lead one message per unit, when the unit ends: the handoff path, one status (`DONE`, `BLOCKED`, `NEEDS_DECISION` or `NEEDS_HEAVY_RUN`) and its tool-call count so far. It sends nothing in between.
-   - A worker whose tool refuses to write its handoff file (Claude Code sub-agents may not write report files) puts the full handoff text in that one message. The lead saves it unchanged and adds a last line saying so.
-   - Progress goes into the handoff file.
-   - Requests to another batch's owner go into the handoff's request list; the lead passes them on at integration.
-   - The lead does not ask workers for status. It reads their handoff files and commits.
-10. **Usage.** Use each usage window fully and stop cleanly. What is left when a window resets expires, so holding back only moves work later. Before every fan-out and at every integration, run `python <skill dir>/scripts/usage_guard.py` with the thresholds in `0_RULES` (default: full speed until 3% left, then pause). Within 24 hours of a window's reset the reserve would expire anyway, so that window runs down to 0.1% (`--pause-near`): a 5-hour window always does, and a weekly window keeps its 3% until its last day. Each window is judged on its own; the strictest verdict counts.
-    - `FULL`: run up to the worker cap. Defer no batch and narrow no fan-out to wait for a reset.
-    - `PAUSE`: follow Pause, and resume after the reset. A window that runs out mid-unit costs at most that unit, because handoffs are updated at every unit end.
-    - `ONE_WORKER` (one batch at a time) comes only from a reserve band that `0_RULES` sets with `--reduce-below`, for example to keep quota for a reviewer who shares the window before a stop. With `--resets-in` the band is waived within 24 hours of the reset (`--near-hours`), since what it would keep expires anyway.
-    - Add `--threads` to list each live worker's context. A worker marked `NEAR` finishes its current unit and ends; one marked `OVER` commits `wip:` and ends now (rule 8).
-    - Without `--left`, the script reads Codex's own usage record, which says nothing about any other tool. A Claude Code lead in the desktop app reads the plan's windows (5-hour and weekly) with the app's usage tool and passes each as a `--left` and `--resets-in` pair (percent left, hours until it resets). A `--left` without `--resets-in` keeps the 3% reserve. For other tools, pass the numbers the operator reads from the tool's usage page. If no number is available, write "usage unknown" in the progress file and keep to one worker.
+  Bug-fix and investigation batches also get about 225 calls, because their value lies in the hypotheses they have built up. Where the lead cannot read a worker's context (Claude Code sub-agents), the call count governs and the context cap is the backstop.
+
+**Soft cap.** At about 80% of either limit, the worker starts no new unit. It finishes the current one to a green check and a commit, then ends. The cap itself is only the backstop: a worker that passes it mid-unit commits `wip:` on the batch branch and ends.
+
+The lead reads each worker's context with `usage_guard.py --threads` where the tool records it (Codex): `NEAR` marks the soft cap, `OVER` the cap. Elsewhere it goes by the call count in the worker's unit messages.
+
+**Handover.** The worker updates its handoff at every unit end, so ending at any point loses at most one unit. The handoff names:
+- what was tried and ruled out;
+- the files the next worker should read first, with line ranges;
+- the last quick-check log and the commit it ran on;
+- for a bug fix or an investigation, the open hypotheses and the committed repro (a failing test or script, added early on the batch branch).
+
+**Successor.** The rest of the batch goes to a fresh worker. It reads the handoff and the read-first files, and restates the goal. If the branch head is the commit of the handoff's quick-check log, it reuses that log; otherwise it runs the quick check. Then it confirms the predecessor's claims with targeted checks on the real artifact before building on them. It does not repeat what the handoff rules out.
+
+**Batch size.** Size each batch so one worker finishes it in about 100 tool calls, well inside the limit. Split by module or test group, or by about 20 items of a list; never by theme alone ("fix every failure", "cover every endpoint"). A batch that needs a successor was cut too large: split what remains before handing it on, so each successor gets a batch it can finish. Never keep a worker alive to save its context.
+
+### Message budget
+
+A worker sends the lead one message per unit, when the unit ends: the handoff path, one status (`DONE`, `BLOCKED`, `NEEDS_DECISION` or `NEEDS_HEAVY_RUN`) and its tool-call count so far. It sends nothing in between.
+- A worker whose tool refuses to write its handoff file (Claude Code sub-agents may not write report files) puts the full handoff text in that one message. The lead saves it unchanged and adds a last line saying so.
+- Progress goes into the handoff file.
+- Requests to another batch's owner go into the handoff's request list; the lead passes them on at integration.
+- The lead does not ask workers for status. It reads their handoff files and commits.
+
+### Usage
+
+Use each usage window fully and stop cleanly. What is left when a window resets expires, so holding back only moves work later. Before every fan-out and at every integration, run `python <skill dir>/scripts/usage_guard.py` with the thresholds in `0_RULES` (default: full speed until 3% left, then pause). Within 24 hours of a window's reset the reserve would expire anyway, so that window runs down to 0.1% (`--pause-near`): a 5-hour window always does, and a weekly window keeps its 3% until its last day. Each window is judged on its own; the strictest verdict counts.
+- `FULL`: run up to the worker cap. Defer no batch and narrow no fan-out to wait for a reset.
+- `PAUSE`: follow Pause, and resume after the reset. A window that runs out mid-unit costs at most that unit, because handoffs are updated at every unit end.
+- `ONE_WORKER` (one batch at a time) comes only from a reserve band that `0_RULES` sets with `--reduce-below`, for example to keep quota for a reviewer who shares the window before a stop. With `--resets-in` the band is waived within 24 hours of the reset (`--near-hours`), since what it would keep expires anyway.
+- Add `--threads` to list each live worker's context. A worker marked `NEAR` finishes its current unit and ends; one marked `OVER` commits `wip:` and ends now (Worker lifetime).
+- Without `--left`, the script reads Codex's own usage record, which says nothing about any other tool. A Claude Code lead in the desktop app reads the plan's windows (5-hour and weekly) with the app's usage tool and passes each as a `--left` and `--resets-in` pair (percent left, hours until it resets). A `--left` without `--resets-in` keeps the 3% reserve. For other tools, pass the numbers the operator reads from the tool's usage page. If no number is available, write "usage unknown" in the progress file and keep to one worker.
 
 ## Templates
 
@@ -204,8 +215,8 @@ Append with `python <skill dir>/scripts/log_decision.py <file> <phase> <decision
 - Integration wip/<key> @ <sha>; base main @ <sha>
 - Frozen candidate @ <sha>; fixes after the freeze: <sha, files, which checks reran> / none
 ## 1. Goal (restated)
-## 2. Requirement IDs and status (implemented and verified / implemented, not verified / not done or limited); for each invariant, the handoff with its break record
-## 3. Checks, each PASS / FAIL / NOT_RUN, with the SHA it ran on, summary lines and log paths
+## 2. Requirement IDs and status (implemented and verified / implemented, not verified / not done or limited); for each invariant and impact line, the test or probe and the handoff with its break record
+## 3. Checks, each PASS / FAIL / NOT_RUN, with the SHA it ran on, summary lines and log paths; counts, durations and SHAs copied from the log, never retyped
 ## 4. Live evidence (scenario → screenshot or output → pass/fail)
 ## 5. Main changed files
 ## 6. Operator's direct requests (dates)

@@ -11,7 +11,7 @@ The inner layer is either pstack (poteto's agent workflow, <https://github.com/c
 
 | Concern | Outer layer (trio) | Inner layer |
 | --- | --- | --- |
-| Goal, requirement IDs, acceptance, "You see" lines, invariants, expected values | the plan file | restates them; does not redefine them |
+| Goal, requirement IDs and their fields ([planning.md](planning.md) A step 5) | the plan file | restates them; does not redefine them |
 | Batch scope, owned files, forbidden actions, evidence to produce | the kickoff | obeys it |
 | How the code inside the batch is designed | — | owns it (data shape first; pstack's architect or arena when installed) |
 | Writing the code and proving it inside the batch | — | owns it |
@@ -39,21 +39,11 @@ A worker running in a tool where pstack is not installed uses the built-in rules
 
 ## The batch contract
 
-**In: the kickoff** (written by the builder lead, see [builder.md](builder.md) step 3):
-
-- the goal, restated;
-- the requirement IDs, their "You see" lines, invariants and expected values;
-- the **batch type** and the **inner playbook** taken from the mapping below;
-- owned files, untouched files, append-only files;
-- forbidden actions: push, PR, merge, touching the operator's service or client data;
-- the evidence to produce: commands with their expected output, live scenarios from the verification recipe, a perf rule if one applies;
-- the previous handoff, and the lock file path for heavy checks (a busy lock sends heavy runs back to the lead as a steps file, [builder.md](builder.md) step 5);
-- the lifetime cap and the message budget from [builder.md](builder.md) token rules 8 and 9.
+**In: the kickoff**, as [builder.md](builder.md) step 3 lists it. Its batch type picks the inner playbook from the mapping below.
 
 **Out: what the worker returns**:
 
-- one message to the lead per unit, when the unit ends: the handoff path, `DONE`, `BLOCKED`, `NEEDS_DECISION` or `NEEDS_HEAVY_RUN`, and the tool-call count so far; nothing in between;
-
+- one message to the lead per unit, when the unit ends ([builder.md](builder.md) Limits, Message budget);
 - commits on the batch branch only, ordered so they read as an argument (failing test then fix, subtraction then reshape, baseline then treatment);
 - a handoff of at most 30 lines in the template of [builder.md](builder.md);
 - rows in `<KEY>_DECISIONS.tsv` (columns `ts phase decision why evidence result`, the same as pstack's decision log);
@@ -112,7 +102,7 @@ The plan tags every requirement with a **type**. The lead copies that type and i
    - reproduce on the real surface;
    - write a failing test first when a cheap test path exists, or else a repro script, and commit it early on the batch branch so a successor starts from the same repro;
    - fix the root cause, not the symptom.
-5. **Test behavior**: assert what a user of the code can observe. Copy each expected value from the kickoff into a test unchanged; when the code disagrees, record both in the handoff rather than editing the value. Write each invariant from the kickoff as a test over varied inputs, and see it go red on a deliberately broken version before relying on it. Record the break in the handoff: the edited line, the test that went red, and that the edit was reverted.
+5. **Test behavior**: assert what a user of the code can observe. Cover each impact line from the kickoff with a test or a probe and name it in the handoff. Copy each expected value from the kickoff into a test unchanged; when the code disagrees, record both in the handoff rather than editing the value. Write each invariant from the kickoff as a test over varied inputs, and see it go red on a deliberately broken version before relying on it. Record the break in the handoff: the edited line, the test that went red, and that the edit was reverted.
 6. **Drive the real surface** through the verification recipe for every "You see" line.
 7. **Performance**: measure the baseline on `main` first and explain the number. Heavy runs take the lock.
 8. **Commit** in small units, each ending in a check, in an order that reads as an argument.

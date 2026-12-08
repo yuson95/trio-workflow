@@ -47,7 +47,7 @@ trio is a skill: a folder with the instructions your agents follow. Install it i
 npx skills add yuson95/trio-workflow -g -a claude-code -a codex -y --copy
 ```
 
-Add `-a cursor` for Cursor. Later, `npx skills update -g` fetches the newest trio. The installer sends anonymous usage statistics unless you set `DISABLE_TELEMETRY=1`.
+Add `-a cursor` for Cursor. Updating, telemetry and the folders each tool reads are in the [README](../README.md#install).
 
 **Without Node.js**: download the repository, then copy trio into each tool.
 
@@ -61,7 +61,7 @@ python trio-workflow/tools/install_local.py install --target codex
 
 Choose the targets that match your tools: `claude`, `codex`, `cursor`.
 
-Use **one way per tool**: installing two ways makes the tool see trio twice.
+Use **one way per machine**: both ways write the same folders, so one would overwrite the other's copy.
 
 **Any other agent**: put the full path of `skills/trio-workflow/SKILL.md` into its instructions, as described in the [README](../README.md#install).
 

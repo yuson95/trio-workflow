@@ -67,7 +67,7 @@ UI batches attach their screenshots or contact sheet to the PR ([ui-acceptance.m
 ## Final stop and merge
 
 - **The builder opens the plan PR** `wip/<plan>` → `main` at the final stop. CI runs the full tier where it can.
-- **Merge only after** the RESULT reads `PASS` and the operator says "合并并推送" / "merge and push". Then:
+- **Merge only after** the RESULT reads `PASS` or `PASS+NOTES` and the operator says "合并并推送" / "merge and push". Then:
   - merge the plan PR with the repository's merge method;
   - read the PR back: it must show as merged into `main`;
   - delete this plan's batch branches, and `wip/<plan>` if the branch policy says so;

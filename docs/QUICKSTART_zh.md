@@ -51,7 +51,7 @@ trio 是一个技能：一个文件夹，里面是 agent 要遵循的那套说�
 npx skills add yuson95/trio-workflow -g -a claude-code -a codex -y --copy
 ```
 
-要装进 Cursor，就再加 `-a cursor`。以后运行 `npx skills update -g`，就能更新到最新的 trio。这个安装工具默认会发送匿名使用统计，设置 `DISABLE_TELEMETRY=1` 可以关掉。
+要装进 Cursor，就再加 `-a cursor`。怎么更新、怎么关掉使用统计、各工具读哪个文件夹，见 [README](../README.md#install)。
 
 **没有 Node.js**：先下载仓库，再把 trio 复制进每个工具。
 
@@ -65,7 +65,7 @@ python trio-workflow/tools/install_local.py install --target codex
 
 按你用的工具选目标：`claude`、`codex`、`cursor`。
 
-**每个工具只用一种装法**：用了两种，工具里会出现两份 trio。
+**一台电脑只用一种装法**：两种装法写的是同一批文件夹，会互相覆盖。
 
 **其他 agent**：把 `skills/trio-workflow/SKILL.md` 的完整路径写进它的指令里，具体见 [README](../README.md#install)。
 

@@ -8,6 +8,8 @@
 
 main = <sha>
 
+Keep this table to one or two lines per line of work: state → next step, newest SHA, a link to the latest `RESULT`. History goes into the log (§8).
+
 ## 1. Roadmap
 
 | Order | Plan | Stops | Reviewer session | Handoff doc |
@@ -17,7 +19,7 @@ main = <sha>
 
 ## 3. Rules
 
-Generic rules live in the trio-workflow skill. Write only project-specific rules here: roles, stops, merge, check tiers, light path, walkthrough, test rules, branches, data.
+Project rules live in `0_RULES.md`, generic ones in the trio-workflow skill. Add here only what the operator needs at a glance: stops, merge phrases, walkthrough habits.
 
 ## 4. When it is your turn (situation → action)
 
@@ -36,8 +38,8 @@ Generic rules live in the trio-workflow skill. Write only project-specific rules
 
 ## 7. File index
 
-## 8. Change log
+## 8. Log
 
-Keep the last 10 entries; move older ones to `history/FLOW_LOG.md`.
+One line per review, merge or operator decision, newest at the bottom: date, what happened, the file that holds the details. Keep the last 30 lines; move older ones to `history/FLOW_LOG.md`.
 
 - {{date}}: handoff directory created.

@@ -22,6 +22,8 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 def run(script, *args, env=None):
     merged = dict(os.environ, **(env or {}))
     merged.pop("TRIO_HEAVY_LOCK", None) if env is None else None
+    if "TRIO_HEAVY_ENV" not in (env or {}):
+        merged.pop("TRIO_HEAVY_ENV", None)
     return subprocess.run([sys.executable, str(SCRIPTS / script), *args], capture_output=True, text=True, encoding="utf-8", env=merged)
 
 
@@ -43,6 +45,8 @@ class CheckPlanTests(unittest.TestCase):
         self.assertIn("lacks 'Verify, live'", out)
         self.assertIn("'R1 Show the yearly total' lacks 'Invariants'", out)
         self.assertNotIn("'R2 Add a stale-result banner' lacks 'Invariants'", out)
+        self.assertIn("'R1 Show the yearly total' lacks 'Impact'", out)
+        self.assertNotIn("'R2 Add a stale-result banner' lacks 'Impact'", out)
         self.assertIn("decision 'D-1' has no default", out)
         self.assertIn("decision 'D-2' has no default", out)
         self.assertIn("`shared/table.js` is owned by several batches", out)
@@ -186,6 +190,87 @@ def _alive(pid):
     except ProcessLookupError:
         return False
     return True
+
+
+class HeavyLockEnvironmentTests(unittest.TestCase):
+    """A wrong environment is refused before the lock, so it never costs a locked run."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.lock = str(self.dir / "heavy-check.lock")
+        self.steps = self.dir / "steps.json"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def locked(self, *args, env=None):
+        return run("heavy_lock.py", "--lock", self.lock, *args, env=env)
+
+    def test_forbidden_variable_is_refused_without_taking_the_lock(self):
+        result = self.locked("run", "--owner", "w1", "--forbid-env", "TRIO_TEST_UTF8", "--",
+                             sys.executable, "-c", "print('ran')", env={"TRIO_TEST_UTF8": "1"})
+        self.assertEqual(result.returncode, 5, result.stdout + result.stderr)
+        self.assertIn("HEAVY_LOCK env: TRIO_TEST_UTF8 must not be set", result.stdout)
+        self.assertNotIn("ran", result.stdout.replace("refused", ""))
+        self.assertFalse(Path(self.lock).exists())
+        clean = self.locked("run", "--owner", "w1", "--forbid-env", "TRIO_TEST_UTF8", "--",
+                            sys.executable, "-c", "print('ran')")
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+
+    def test_required_value_must_match(self):
+        wrong = self.locked("run", "--owner", "w1", "--require-env", "TRIO_TEST_HOME=/data", "--",
+                            sys.executable, "-c", "pass", env={"TRIO_TEST_HOME": "/worktree"})
+        self.assertEqual(wrong.returncode, 5)
+        self.assertIn("TRIO_TEST_HOME must be '/data', is '/worktree'", wrong.stdout)
+        missing = self.locked("run", "--owner", "w1", "--require-env", "TRIO_TEST_HOME", "--", sys.executable, "-c", "pass")
+        self.assertEqual(missing.returncode, 5)
+        self.assertIn("TRIO_TEST_HOME is required but not set", missing.stdout)
+        right = self.locked("run", "--owner", "w1", "--require-env", "TRIO_TEST_HOME=/data", "--",
+                            sys.executable, "-c", "pass", env={"TRIO_TEST_HOME": "/data"})
+        self.assertEqual(right.returncode, 0, right.stdout + right.stderr)
+
+    def test_project_rules_file_applies_to_every_run(self):
+        rules = self.dir / "heavy-env.json"
+        rules.write_text(json.dumps({"forbid_env": ["TRIO_TEST_UTF8"]}), encoding="utf-8")
+        result = self.locked("run", "--owner", "w1", "--", sys.executable, "-c", "pass",
+                             env={"TRIO_HEAVY_ENV": str(rules), "TRIO_TEST_UTF8": "1"})
+        self.assertEqual(result.returncode, 5, result.stdout + result.stderr)
+        rules.write_text(json.dumps({"forbid_env": "TRIO_TEST_UTF8"}), encoding="utf-8")
+        broken = self.locked("run", "--owner", "w1", "--", sys.executable, "-c", "pass", env={"TRIO_HEAVY_ENV": str(rules)})
+        self.assertEqual(broken.returncode, 2)
+
+    def test_steps_file_rules_are_checked_in_the_dry_run_and_before_the_lock(self):
+        self.steps.write_text(json.dumps({"forbid_env": ["TRIO_TEST_UTF8"], "steps": [
+            {"name": "full", "cmd": [sys.executable, "-c", "pass"], "log": "full.log",
+             "require_env": ["TRIO_TEST_HOME=/data"], "env": {"TRIO_TEST_HOME": "/data"}},
+            {"name": "browser", "cmd": [sys.executable, "-c", "pass"], "log": "browser.log",
+             "require_env": ["TRIO_TEST_BROWSER"]}]}), encoding="utf-8")
+        dry = self.locked("run-steps", "--owner", "lead", "--steps", str(self.steps), "--dry-run")
+        self.assertEqual(dry.returncode, 5, dry.stdout + dry.stderr)
+        self.assertIn("step 2/2 browser: TRIO_TEST_BROWSER is required but not set", dry.stdout)
+        self.assertNotIn("step 1/2", dry.stdout)
+        real = self.locked("run-steps", "--owner", "lead", "--steps", str(self.steps), env={"TRIO_TEST_UTF8": "1", "TRIO_TEST_BROWSER": "edge"})
+        self.assertEqual(real.returncode, 5)
+        self.assertIn("step 1/2 full: TRIO_TEST_UTF8 must not be set", real.stdout)
+        self.assertFalse((self.dir / "full.log").exists())
+        ok = self.locked("run-steps", "--owner", "lead", "--steps", str(self.steps), env={"TRIO_TEST_BROWSER": "edge"})
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+
+    def test_malformed_rules_are_usage_errors(self):
+        self.steps.write_text(json.dumps({"steps": [{"name": "x", "cmd": ["x"], "log": "x.log", "forbid_env": ["A=1"]}]}),
+                              encoding="utf-8")
+        result = self.locked("run-steps", "--owner", "lead", "--steps", str(self.steps), "--dry-run")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("forbid_env must be a list of names", result.stderr)
+
+    def test_status_exit_code_tells_a_worker_a_heavy_run_is_on(self):
+        self.assertEqual(self.locked("status", "--exit-code").returncode, 0)
+        self.locked("acquire", "--owner", "lead", "--cmd", "full check")
+        held = self.locked("status", "--exit-code")
+        self.assertEqual(held.returncode, 3)
+        self.assertIn("HEAVY_LOCK held owner=lead", held.stdout)
+        self.assertEqual(self.locked("status").returncode, 0)
 
 
 class HeavyLockIdleTests(unittest.TestCase):

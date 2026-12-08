@@ -6,7 +6,7 @@ Role: Reviewer. Plans and change requests are the builder's only source of requi
 
 1. **Route by risk, not by file count.** A one-file change to a calculation can carry more risk than ten display files.
    - **Light path**: display-only changes that meet the light-path conditions (B).
-   - **Change request** (B): a contained change with an obvious approach. A change to numbers still names its invariants and expected values (step 5), and a storage-format change still needs its `DESIGN_*.md` answered before code (step 7).
+   - **Change request** (B): a contained change with an obvious approach. Its requirements carry the same fields as a plan's (step 5), and a storage-format change still needs its `DESIGN_*.md` answered before code (step 7).
    - **Plan with stops**: cross-cutting work, several dependent changes, or a change that is hard to undo (a migration, deleted data, a contract other lines use).
 2. **Read the state**: `00_FLOW`, earlier plans' handoff docs, and the open items in recent `RESULT` files that have no home yet. Open lessons about the checks themselves (a flaky test, the lock, a timeout under load) go into this plan's first batch. Read the operator's earlier declines too (`00_FLOW` decisions, the decision trail, earlier plans' appendix B): re-propose a declined option only with new evidence, and say what changed.
 3. **Read the code and verify the facts.** Every "current state" line carries a file or function pointer. Route broad exploration to workers that return file pointers, conventions, test commands and entry points, not dumps.
@@ -22,6 +22,14 @@ Role: Reviewer. Plans and change requests are the builder's only source of requi
    - a **You see** line: one observable result, such as a page state, a stored value or an output line;
    - **invariants**: for a requirement that computes numbers or changes stored state, the properties that must hold for every input, each with the test that checks it across varied inputs (property-based where the project has such a library, otherwise a table of contrasting cases). Examples: "the site baseline is the same whichever measures a portfolio holds"; "a saving is deducted once along a chain of derived curves". Other requirements write `none`;
    - **expected values**: for a requirement that computes numbers, at least one worked example (inputs and expected outputs) that you compute before any code exists, through a path independent of the code to be written: a hand calculation or a probe script in `probes/`, kept for appendix A. The builder copies the expected values into a test unchanged. When code and example disagree, the builder records both and the reviewer decides at the stop; an expected value changes only through a logged decision, never to turn a test green;
+   - **impact**: for a requirement that computes numbers, changes stored state, or changes a status, code or wording the product shows:
+     - every write point;
+     - every reader: pages and their exports, reports, the model's context and skill text, raw JSON, docs;
+     - every path that produces the value: each entry point, aggregation route, several sources for one quantity, data saved by older versions;
+     - the sequences to walk: copy then copy, rename, edit one part only, reopen without a reload.
+
+     Each line names the test or probe that covers it. Other requirements write `none`. Most findings that block a merge sit on a path or a reader nobody listed: a status fixed on the page but not in the report, a result that goes stale on one entry point but not another;
+   - for a requirement that **recognizes free text or files** (parsing, matching, classifying): a bounded corpus fixed at stop 1, with the expected result for each item. The corpus is the acceptance; a counterexample found later goes into a new request, so the rule does not chase an open set;
    - for a requirement that adds a **blocking check** (a refused save, a stopped calculation): the harm it prevents and why a visible label would not prevent it. Where a label would do, use the label and let the work continue;
    - for a requirement that **reverses an existing behavior** (a refusal becomes a label, a classification moves, a status flips): the **census** of what asserts the old behavior. Search for its codes and status names, and run the affected suites in every interpreter and test root the project uses, counting skipped tests: a suite skipped in the default interpreter still asserts the old rule. List the test lines and contract cases found; they belong to the batch that flips the behavior;
    - a **prototype** for every review-gated requirement: an HTML mockup, an annotated screenshot or an operator-supplied reference, confirmed at stop 1 (see [ui-acceptance.md](ui-acceptance.md) §1);
@@ -47,9 +55,10 @@ Role: Reviewer. Plans and change requests are the builder's only source of requi
    - The plan states:
      - **Dependency graph**: which batch waits for which. Batches with no dependency and no shared files may run at once.
      - **Ownership table**: the files each batch writes. Each hotspot (shared component, job layer, storage format) has one owner batch. Often the best move is a small early batch that makes all hotspot changes first. Other batches that need a hotspot change write it into their handoff for the owner to make.
-     - **Append-only shared files**: files several batches may only append to, such as route lines, translation keys or the provenance manifest. The batch that merges later resolves conflicts.
+     - **Append-only shared files**: files several batches may only append to, such as route lines, translation keys or the provenance manifest. The batch that merges later resolves conflicts by keeping each side's own entries; regenerating the whole file during a merge can drop facts such as creation times. A file that conflicted in two merges gets a merge script, a git merge driver or one file per entry in the next plan's first batch.
      - **Contract first**: stop 1 freezes the interfaces. After that, frontend and backend batches run in parallel against the contract, the frontend on fixed sample data.
      - **Mount points**: where one batch's UI or logic plugs into a hotspot another batch owns. The owner adds the empty mount point early.
+     - **One hard part per batch**: a batch carries at most one requirement whose approach is uncertain (a recognition rule, a new algorithm, a migration), so one open problem does not hold up finished work. Put requirements that do not depend on the hard part into an earlier merge, so work that passed review reaches `main` without waiting for it.
      - **Start with one unit**: the first batch goes end to end (kickoff, worker, verification, integration) before fan-out, so a flawed kickoff costs one worker.
      - **Waves**: which batches start together, within the cap.
      - **Between plans**: correlated plans write code in sequence. The next plan's preparation (code reading, probes, prototypes, design, synthetic data) may overlap the current plan's coding. Prepare in parallel; write code in sequence.
@@ -57,8 +66,8 @@ Role: Reviewer. Plans and change requests are the builder's only source of requi
 
    Done when every batch has owned files and dependencies, and every hotspot has exactly one owner.
 9. **Check the plan's structure**: run `python <skill dir>/scripts/check_plan.py <plan file>` and fix every line it prints until it reports `CHECK_PLAN ok`.
-   - It checks that every requirement has a type, a "You see" line, invariants (or `none`), unit and live verification and a review gate; that every review-gated requirement has a prototype; that every decision has a default; and that every file has one owner batch unless it is marked append-only.
-   - It recognizes these labels in a Chinese plan: 类型, 你会看到, 不变量, 单元验证, 实际操作验证, 走查, 原型; and in section titles: 需求, 决定, 批次, 独占文件, 依赖, 追加型.
+   - It checks the required requirement labels (type, "You see", invariants, impact, unit and live verification, review gate, and a prototype where gated), a default for every decision, and one owner batch per file unless the file is append-only.
+   - It recognizes these labels in a Chinese plan: 类型, 你会看到, 不变量, 影响, 单元验证, 实际操作验证, 走查, 原型; and in section titles: 需求, 决定, 批次, 独占文件, 依赖, 追加型.
 10. **Get a challenge for a high-risk plan.** A plan that changes a storage format, a core calculation, a security boundary or a contract between lines gets one challenge before stop 1, so its author is not the only judge of its design.
     - Write a prompt into `PROMPTS` that gives the plan and its code pointers, not your reasoning, and asks what would make the plan fail. The operator runs it on another model family, or on a fresh session when no other family is available.
     - Findings follow "Before code exists" in [review.md](review.md). Save the answer as `<plan>_CHALLENGE.md` next to the plan, and answer every point: revise the plan, or record it in appendix B with the reason.
@@ -88,6 +97,8 @@ Which general rules bind this plan; which items the UI conventions bind; what is
 - You see: <one observable result>
 - Invariants: <property; the test that checks it over varied inputs> / none
 - Expected values (numbers only): <inputs → expected outputs; probe path or hand calculation>
+- Impact: <write points; readers; producing paths; sequences; the test or probe for each> / none
+- Corpus (recognition only): <path; item count; expected result per item>
 - Blocking check (only if one is added): <the harm it prevents; why a label would not do>
 - Reverses (only if it reverses an existing behavior): <the old behavior; the census command; the test lines and contract cases it found>
 - Verify, unit: <test file and the case it gains>
@@ -121,7 +132,7 @@ Written before the final stop to docs/development/history/<yyyy-mm>/<name>_HANDO
 3. **Choose the route.** All edits go to the builder, even one-line ones.
    - **All light-path conditions hold**: give the operator one line to forward: "Small change: <page> <table or area>, now <…>, should be <…>; display only; run the quick check and all frontend suites; send screenshots." After the builder is done, the operator says "看一下小改" and the review follows branch D of [review.md](review.md). Several small changes may merge together.
    - **Otherwise**: write `REQUEST_<topic>.md`.
-4. Write the request from the template below, with the operator's words and the date in the background section. A change to numbers or stored state names its invariants in the Verification column, a change to numbers also its expected values computed before code, a new blocking check names its harm, and a reversal of existing behavior carries its census, as in A step 5.
+4. Write the request from the template below, with the operator's words and the date in the background section. Each requirement row carries, in its Verification column, the fields A step 5 asks for its kind.
 5. For an addition while the builder is mid-work, write a "supplement" paragraph for the **same** builder session and mirror it in the request.
 6. Update `00_FLOW`. Requests go into the current step and the open items; small changes get one line when they merge.
 

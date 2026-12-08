@@ -37,7 +37,7 @@ per window, in the same order. A --left without --resets-in keeps the 3% reserve
 path, its current context (the input size of its last call) and its call count. NEAR
 marks a context past the soft cap (--soft times --cap, default 80%): the worker finishes
 its current unit and ends. OVER marks a context past --cap: it commits wip and ends now
-(builder.md rule 8).
+(builder.md Limits, Worker lifetime).
 
 Exit codes: 0 FULL, 2 usage error, 3 ONE_WORKER, 4 PAUSE, 5 no reading found.
 """

@@ -28,20 +28,35 @@ of steps, or {"steps": [...]}. Each step has:
   env    extra environment variables, {"NAME": "value"} (optional)
   expect lines the log must contain for the step to pass (optional)
   idle_minutes, watch   as for `run` (optional)
-Relative paths resolve against the steps file's folder.
+  require_env, forbid_env   environment rules for this step (optional; see below)
+Relative paths resolve against the steps file's folder. In the {"steps": [...]}
+form, require_env and forbid_env at the top level apply to every step.
+
+Before taking the lock, `run` and `run-steps` check the environment the command
+would get and refuse (exit 5, lock untouched) when a required variable is
+missing or has another value, or a forbidden one is set. A wrong environment
+otherwise costs a whole locked run. Rules come from --require-env NAME or
+NAME=VALUE and --forbid-env NAME (both repeatable), from a steps file, and from
+the JSON file that TRIO_HEAVY_ENV names: {"require_env": [...], "forbid_env": [...]}.
+A step's own env counts.
+
+`status --exit-code` exits 3 while the lock is held, so a worker can lower the
+load of its quick checks while a heavy run is on.
 
 Usage:
-  heavy_lock.py --lock PATH status
+  heavy_lock.py --lock PATH status [--exit-code]
   heavy_lock.py --lock PATH acquire --owner NAME --cmd TEXT [--wait SECONDS]
   heavy_lock.py --lock PATH release --owner NAME
   heavy_lock.py --lock PATH run --owner NAME [--wait SECONDS] [--idle-minutes N]
-                [--watch FILE ...] -- COMMAND [ARGS...]
+                [--watch FILE ...] [--require-env NAME[=VALUE] ...] [--forbid-env NAME ...]
+                -- COMMAND [ARGS...]
   heavy_lock.py --lock PATH run-steps --owner NAME --steps FILE [--wait SECONDS]
-                [--stop-on-fail] [--dry-run]
+                [--stop-on-fail] [--dry-run] [--require-env ...] [--forbid-env ...]
 
 The lock path can also come from the TRIO_HEAVY_LOCK environment variable.
-Exit codes: 0 ok, 2 usage error, 3 busy (wait expired), 4 held by another owner,
-124 run stopped after the idle limit; otherwise `run` returns the command's code.
+Exit codes: 0 ok, 2 usage error, 3 busy (wait expired; for `status --exit-code`:
+held), 4 held by another owner, 5 environment refused, 124 run stopped after the
+idle limit; otherwise `run` returns the command's code.
 `run-steps` returns 0 when every step passed and 1 otherwise.
 """
 
@@ -57,7 +72,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 
-BUSY, NOT_OWNER, USAGE, IDLE_STOPPED = 3, 4, 2, 124
+BUSY, NOT_OWNER, USAGE, ENV_REFUSED, IDLE_STOPPED = 3, 4, 2, 5, 124
 
 
 def _now():
@@ -175,10 +190,65 @@ def _release_token(path, owner, token):
     return 0
 
 
-def status(path, stale_hours):
+def status(path, stale_hours, exit_code=False):
     info = _read(path)
     print("HEAVY_LOCK free" if info is None else f"HEAVY_LOCK held {_describe(info, stale_hours)}")
-    return 0
+    return BUSY if exit_code and info is not None else 0
+
+
+def _env_key(name):
+    return name.upper() if os.name == "nt" else name
+
+
+def env_rule_problems(require, forbid, where):
+    """Shape errors in a set of environment rules."""
+    problems = []
+    if not _is_strings(require) or any(not item.partition("=")[0] for item in require):
+        problems.append(f"{where}: require_env must be a list of NAME or NAME=VALUE strings")
+    if not _is_strings(forbid) or any(not item or "=" in item for item in forbid):
+        problems.append(f"{where}: forbid_env must be a list of names")
+    return problems
+
+
+def env_problems(require, forbid, extra_env=None):
+    """How the environment a command would get breaks the rules; empty when it is fine."""
+    effective = {_env_key(key): value for key, value in os.environ.items()}
+    effective.update({_env_key(key): value for key, value in (extra_env or {}).items()})
+    found = []
+    for item in require:
+        name, has_value, value = item.partition("=")
+        current = effective.get(_env_key(name))
+        if not current:
+            found.append(f"{name} is required but not set")
+        elif has_value and current != value:
+            found.append(f"{name} must be {value!r}, is {current!r}")
+    for name in forbid:
+        if _env_key(name) in effective:
+            found.append(f"{name} must not be set (is {effective[_env_key(name)]!r})")
+    return found
+
+
+def project_env_rules():
+    """Rules from the file TRIO_HEAVY_ENV names: (require, forbid, problems)."""
+    path = os.environ.get("TRIO_HEAVY_ENV")
+    if not path:
+        return [], [], []
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError) as error:
+        return [], [], [f"cannot read the TRIO_HEAVY_ENV file {path}: {error}"]
+    if not isinstance(data, dict):
+        return [], [], [f"the TRIO_HEAVY_ENV file {path} must hold an object"]
+    require, forbid = data.get("require_env", []), data.get("forbid_env", [])
+    return require, forbid, env_rule_problems(require, forbid, f"TRIO_HEAVY_ENV file {path}")
+
+
+def _refuse(problems, prefix=""):
+    for problem in problems:
+        print(f"HEAVY_LOCK env: {prefix}{problem}", flush=True)
+    print("HEAVY_LOCK env refused: the lock was not taken; fix the environment and rerun", flush=True)
+    return ENV_REFUSED
 
 
 def _forward(source, target, activity):
@@ -256,13 +326,16 @@ def _idle_message(idle_minutes):
     )
 
 
-def run(path, owner, wait, poll, stale_hours, command, idle_minutes=30.0, watch=()):
+def run(path, owner, wait, poll, stale_hours, command, idle_minutes=30.0, watch=(), require=(), forbid=()):
     if not command:
         print("HEAVY_LOCK run needs a command after --", file=sys.stderr)
         return USAGE
     if idle_minutes < 0:
         print("HEAVY_LOCK --idle-minutes must be 0 (off) or more", file=sys.stderr)
         return USAGE
+    problems = env_problems(list(require), list(forbid))
+    if problems:
+        return _refuse(problems)
     code, token = _acquire(path, owner, " ".join(command), wait, poll, stale_hours, share_with_owner=False)
     if code != 0:
         return code
@@ -277,7 +350,7 @@ def run(path, owner, wait, poll, stale_hours, command, idle_minutes=30.0, watch=
         _release_token(path, owner, token)
 
 
-STEP_KEYS = {"name", "cmd", "log", "cwd", "env", "expect", "idle_minutes", "watch"}
+STEP_KEYS = {"name", "cmd", "log", "cwd", "env", "expect", "idle_minutes", "watch", "require_env", "forbid_env"}
 
 
 def _is_strings(value):
@@ -294,6 +367,11 @@ def load_steps(steps_file, default_idle):
     raw = data.get("steps") if isinstance(data, dict) else data
     if not isinstance(raw, list) or not raw:
         return [], ['the file must hold a non-empty list of steps, or {"steps": [...]}']
+    top_require = data.get("require_env", []) if isinstance(data, dict) else []
+    top_forbid = data.get("forbid_env", []) if isinstance(data, dict) else []
+    top_problems = env_rule_problems(top_require, top_forbid, "top level")
+    if top_problems:
+        return [], top_problems
     base = os.path.dirname(os.path.abspath(steps_file))
 
     def resolve(value):
@@ -324,6 +402,7 @@ def load_steps(steps_file, default_idle):
             found.append("expect must be a list of strings")
         if not _is_strings(item.get("watch", [])):
             found.append("watch must be a list of strings")
+        found.extend(env_rule_problems(item.get("require_env", []), item.get("forbid_env", []), "environment"))
         idle = item.get("idle_minutes", default_idle)
         if isinstance(idle, bool) or not isinstance(idle, (int, float)) or idle < 0:
             found.append("idle_minutes must be 0 (off) or more")
@@ -339,6 +418,8 @@ def load_steps(steps_file, default_idle):
             "expect": item.get("expect", []),
             "idle_minutes": float(idle),
             "watch": [resolve(path) for path in item.get("watch", [])],
+            "require_env": top_require + item.get("require_env", []),
+            "forbid_env": top_forbid + item.get("forbid_env", []),
         })
     return steps, problems
 
@@ -363,13 +444,20 @@ def _run_step(step):
     return code == 0 and not missing, f"rc={code} {state}{expect} {seconds:.0f}s log={step['log']}"
 
 
-def run_steps(path, owner, wait, poll, stale_hours, steps_file, stop_on_fail=False, dry_run=False):
+def run_steps(path, owner, wait, poll, stale_hours, steps_file, stop_on_fail=False, dry_run=False,
+              require=(), forbid=()):
     steps, problems = load_steps(steps_file, 30.0)
     if problems:
         for problem in problems:
             print(f"HEAVY_LOCK steps file: {problem}", file=sys.stderr)
         return USAGE
     total = len(steps)
+    refused = []
+    for number, step in enumerate(steps, 1):
+        refused.extend(f"step {number}/{total} {step['name']}: {problem}" for problem in env_problems(
+            list(require) + step["require_env"], list(forbid) + step["forbid_env"], step["env"]))
+    if refused:
+        return _refuse(refused)
     if dry_run:
         for number, step in enumerate(steps, 1):
             print(f"STEP {number}/{total} {step['name']} cmd={' '.join(step['cmd'])!r} log={step['log']}")
@@ -407,7 +495,8 @@ def main(argv=None):
     parser.add_argument("--stale-hours", type=float, default=3.0)
     parser.add_argument("--poll", type=float, default=10.0, help="seconds between checks while waiting")
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("status")
+    look = sub.add_parser("status")
+    look.add_argument("--exit-code", action="store_true", help="exit 3 while the lock is held")
     take = sub.add_parser("acquire")
     take.add_argument("--owner", required=True)
     take.add_argument("--cmd", required=True)
@@ -419,6 +508,11 @@ def main(argv=None):
     wrap.add_argument("--wait", type=float, default=0.0)
     wrap.add_argument("--idle-minutes", type=float, default=30.0, help="stop after this long without output; 0 turns it off")
     wrap.add_argument("--watch", action="append", default=[], help="a log file whose growth counts as output (repeatable)")
+    for target in (wrap,):
+        target.add_argument("--require-env", action="append", default=[], metavar="NAME[=VALUE]",
+                            help="refuse to run unless this variable is set (to VALUE); repeatable")
+        target.add_argument("--forbid-env", action="append", default=[], metavar="NAME",
+                            help="refuse to run while this variable is set; repeatable")
     wrap.add_argument("command", nargs=argparse.REMAINDER)
     queue = sub.add_parser("run-steps")
     queue.add_argument("--owner", required=True)
@@ -426,22 +520,38 @@ def main(argv=None):
     queue.add_argument("--wait", type=float, default=0.0)
     queue.add_argument("--stop-on-fail", action="store_true", help="skip the remaining steps after a failed one")
     queue.add_argument("--dry-run", action="store_true", help="check the file and list the steps; take no lock")
+    queue.add_argument("--require-env", action="append", default=[], metavar="NAME[=VALUE]",
+                       help="every step needs this variable (set to VALUE); repeatable")
+    queue.add_argument("--forbid-env", action="append", default=[], metavar="NAME",
+                       help="no step may run while this variable is set; repeatable")
     args = parser.parse_args(argv)
+    require = forbid = ()
+    if args.action in ("run", "run-steps"):
+        cli_problems = env_rule_problems(args.require_env, args.forbid_env, "command line")
+        project_require, project_forbid, project_problems = project_env_rules()
+        if cli_problems or project_problems:
+            for problem in cli_problems + project_problems:
+                print(f"HEAVY_LOCK {problem}", file=sys.stderr)
+            return USAGE
+        require, forbid = project_require + args.require_env, project_forbid + args.forbid_env
     if args.action == "run-steps" and args.dry_run:
-        return run_steps(args.lock, args.owner, 0, args.poll, args.stale_hours, args.steps, dry_run=True)
+        return run_steps(args.lock, args.owner, 0, args.poll, args.stale_hours, args.steps, dry_run=True,
+                         require=require, forbid=forbid)
     if not args.lock:
         print("HEAVY_LOCK needs --lock PATH or TRIO_HEAVY_LOCK", file=sys.stderr)
         return USAGE
     if args.action == "status":
-        return status(args.lock, args.stale_hours)
+        return status(args.lock, args.stale_hours, args.exit_code)
     if args.action == "acquire":
         return acquire(args.lock, args.owner, args.cmd, args.wait, args.poll, args.stale_hours)
     if args.action == "release":
         return release(args.lock, args.owner)
     if args.action == "run-steps":
-        return run_steps(args.lock, args.owner, args.wait, args.poll, args.stale_hours, args.steps, args.stop_on_fail)
+        return run_steps(args.lock, args.owner, args.wait, args.poll, args.stale_hours, args.steps, args.stop_on_fail,
+                         require=require, forbid=forbid)
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
-    return run(args.lock, args.owner, args.wait, args.poll, args.stale_hours, command, args.idle_minutes, args.watch)
+    return run(args.lock, args.owner, args.wait, args.poll, args.stale_hours, command, args.idle_minutes, args.watch,
+               require, forbid)
 
 
 if __name__ == "__main__":

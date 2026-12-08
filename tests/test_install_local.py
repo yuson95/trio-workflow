@@ -24,7 +24,7 @@ class InstallLocalTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.home = Path(self.tmp.name)
-        self.target = self.home / ".codex" / "skills" / "trio-workflow"
+        self.target = self.home / ".agents" / "skills" / "trio-workflow"
 
     def tearDown(self):
         self.tmp.cleanup()

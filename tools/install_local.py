@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Copy the trio-workflow skill into each tool's user skill folder, or check or remove those copies.
 
-This is "copy mode": the skill folder is copied to ~/.claude/skills, ~/.codex/skills
-or ~/.cursor/skills. Use it when you cannot run `npx skills` (no Node.js).
-Never install both ways in one tool, or the tool sees the skill twice.
+This is "copy mode": the skill folder is copied to ~/.claude/skills (Claude Code),
+~/.agents/skills (Codex and other agents that read that shared folder) or
+~/.cursor/skills. Use it when you cannot run `npx skills` (no Node.js). Use one way
+per machine: both write the same folders, so one would overwrite the other's copy.
 
 Usage:
   install_local.py install [--target claude codex cursor]
@@ -20,7 +21,7 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[1] / "skills" / "trio-workflow"
 TARGETS = {
     "claude": Path.home() / ".claude" / "skills" / "trio-workflow",
-    "codex": Path.home() / ".codex" / "skills" / "trio-workflow",
+    "codex": Path.home() / ".agents" / "skills" / "trio-workflow",
     "cursor": Path.home() / ".cursor" / "skills" / "trio-workflow",
 }
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc")

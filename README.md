@@ -43,7 +43,7 @@ trio is built for two situations.
    - you confirm it, or pick between variants;
    - you refine it stop by stop.
 
-**It does not fit** if you want a whole app from one sentence and would rather not take part in decisions and walkthroughs. trio's premise is that **you stay in charge at the key moments**:
+**It does not fit** if you want a whole app from one sentence and would rather not take part in decisions and walkthroughs. Your part is small but fixed:
 
 | Key moment | What you do | Typical time |
 | --- | --- | --- |
@@ -62,26 +62,13 @@ Between those moments, nobody waits on you.
    - 你确认，或者从几个变体里选一个；
    - 在一个个停点里逐步调整。
 
-**不适合**：想“一句话做出整个应用”、不愿意参与决定和走查的人。trio 的前提是**你始终在关键处把关**，包括：
-
-- 确认方案和原型；
-- 回答每个停点的决定；
-- 走查真实页面；
-- 授权合并。
+**不适合**：想“一句话做出整个应用”、不愿意参与决定和走查的人。你要做的事不多，但每一件都少不了，见上表。
 
 这些时刻之外，谁都不会停下来等你。
 
 ## Who it's for
 
-A software project calls for many roles: planning, design, coding, review and testing. trio-workflow is for **anyone who would welcome support in some of them**:
-
-- **Domain experts** (engineering, energy, finance, medicine, research, consulting) who know what a correct result looks like but have no programming background.
-- **Developers** who are strong in code but newer to design and product work.
-- **Designers** with a clear product vision who write little code themselves.
-- **People who prefer a dependable review process** to checking every line themselves.
-- **Independent developers and small teams** with limited capacity.
-
-trio covers the roles you would like support in with agents that check each other, and keeps you in charge of what gets built:
+A software project calls for many roles: planning, design, coding, review and testing. trio covers the ones you would like support in (see the list at the top) with agents that check each other, and keeps you in charge of what gets built:
 
 | Where you may want support | trio provides |
 | --- | --- |
@@ -102,7 +89,7 @@ It adds little for teams that already staff every role with people and run their
 
 New to trio? Read the step-by-step guide: **[docs/QUICKSTART.md](docs/QUICKSTART.md)** · **[中文版 docs/QUICKSTART_zh.md](docs/QUICKSTART_zh.md)**. In short:
 
-1. Install trio in both tools: `npx skills add yuson95/trio-workflow -g -a claude-code -a codex -y --copy` (needs Node.js 22.20 or later). Without Node.js, see [Install](#install).
+1. Install trio in both tools ([Install](#install)).
 2. In the reviewer, say "Set up the trio workflow for this project", and answer its questions; the defaults are fine.
 3. Describe what you want; confirm the prototypes in the plan.
 4. Paste the kickoff prompt into the builder; it works until the first stop.
@@ -124,11 +111,11 @@ The plate is drawn as a metro map:
 - English: [PNG](docs/workflow/trio-workflow.png) · [PDF](docs/workflow/trio-workflow.pdf)
 - 中文: [PNG](docs/workflow/trio-workflow_zh.png) · [PDF](docs/workflow/trio-workflow_zh.pdf)
 
-The plates are drawn by [docs/workflow/draw_workflow.py](docs/workflow/draw_workflow.py), which needs matplotlib. It fails when a label leaves the canvas or overlaps another label, so redraw and commit the plates whenever the workflow changes. The visual language is described in [docs/workflow/DESIGN_PHILOSOPHY.md](docs/workflow/DESIGN_PHILOSOPHY.md).
+The plates are drawn by [docs/workflow/draw_workflow.py](docs/workflow/draw_workflow.py) (see [Development](#development)); the visual language is described in [docs/workflow/DESIGN_PHILOSOPHY.md](docs/workflow/DESIGN_PHILOSOPHY.md).
 
 ## Install
 
-trio is a skill: one folder of instructions and scripts that your agents read. Install it in every tool that takes a role. Use one way per tool; installing two ways makes the tool see trio twice.
+trio is a skill: one folder of instructions and scripts that your agents read. Install it in every tool that takes a role. Use one way per machine: both ways write the same folders, so one would overwrite the other's copy.
 
 ### With Node.js (recommended)
 
@@ -142,7 +129,7 @@ npx skills add yuson95/trio-workflow -g -a claude-code -a codex -y --copy
 - `npx skills check -g` reports newer versions, `npx skills update -g` installs them, and `npx skills remove trio-workflow -g` uninstalls trio.
 - `--copy` writes plain copies instead of symlinks, which avoids symlink permission issues on Windows.
 - The installer sends anonymous usage statistics unless `DISABLE_TELEMETRY=1` is set.
-- Claude Code reads the skill from `~/.claude/skills/`; Codex, Cursor and several other agents read it from `~/.agents/skills/`.
+- Claude Code reads the skill from `~/.claude/skills/`; Codex and several other agents read the shared `~/.agents/skills/`.
 
 ### Without Node.js
 
@@ -168,25 +155,25 @@ Put the absolute path of `skills/trio-workflow/SKILL.md` into the agent's system
 | --- | --- |
 | `SKILL.md` | Entry point: roles, routing, rules, principles index, scripts |
 | `bootstrap.md` | Set up a project: handoff directory, role table, verification recipe |
-| `planning.md` | Plans and change requests: routing by risk, expected values fixed before code, a challenge for high-risk plans, and the parallel design (ownership table, hotspots, waves) |
-| `review.md` | Stop reviews, re-reviews, design reviews, small changes; independence rules; verdicts bound to a commit |
+| `planning.md` | Plans and change requests: routing by risk, expected values fixed before code, impact lines (write points, readers, paths), a challenge for high-risk plans, and the parallel design (ownership table, hotspots, one hard part per batch) |
+| `review.md` | Stop reviews, re-reviews, design reviews, small changes; independence rules; a fixed merge gate; verdicts bound to a commit |
 | `merge.md` | Merge, push, restart, cleanup, retro, workflow metrics |
-| `builder.md` | Builder lead and workers: kickoff, integration, stalls, stops, resume, pause, token rules |
+| `builder.md` | Builder lead and workers: kickoff, integration, stalls, stops, resume, pause, limits |
 | `layers.md` | Outer/inner contract and the pstack adapter |
 | `prs.md` | Stops and pull requests together: batch PRs with CI into `wip/<plan>`, stops for independent review, a plan PR into `main` |
 | `principles.md` | The principles, each with a trigger and an action |
 | `ui-acceptance.md` | UI acceptance: prototypes before code, screenshot matrix, visual review, walkthrough findings turned into structure |
 | `templates/en/`, `templates/zh/` | The handoff files (`00_START_HERE`, `00_FLOW`, `0_RULES`, `PROMPTS`) in English and Chinese |
 | `scripts/bootstrap_handoff.py` | Creates a project's handoff folder from the templates, with names filled in; never overwrites |
-| `scripts/heavy_lock.py` | Machine-wide lock so heavy checks never overlap, not even two runs of one owner; a hung run is stopped after 30 minutes without output; `run-steps` runs a worker's steps file under one hold |
+| `scripts/heavy_lock.py` | Machine-wide lock so heavy checks never overlap; stops hung runs, refuses a wrong environment before the lock, and runs a worker's steps file under one hold |
 | `scripts/log_decision.py` | Appends one row to a plan's decision trail |
-| `scripts/check_plan.py` | Checks a plan's structure (types, "You see" lines, invariants, verification, prototypes for review-gated items, defaults, file ownership) |
+| `scripts/check_plan.py` | Checks a plan's structure: the required requirement lines (including invariants and impact), prototypes for review-gated items, defaults, file ownership |
 | `scripts/screenshot_sheet.py` | Builds the page × state contact sheet, `main` beside the candidate |
-| `scripts/usage_guard.py` | Before a fan-out, turns the usage left in each window into `FULL` (until a 3% reserve, or 0.1% within 24 hours of that window's reset) or `PAUSE`, and `ONE_WORKER` only in a reserve band you set, waived near the reset; reads Codex's own record or numbers you give; `--threads` lists each worker's context |
+| `scripts/usage_guard.py` | Before a fan-out, turns the usage left in each window into `FULL`, `ONE_WORKER` or `PAUSE`; reads Codex's own record or numbers you give |
 | `agents/openai.yaml` | Display name and short description for Codex |
 | `LICENSE` | MIT, so every installed copy keeps the notice |
 
-The scripts need Python 3.10 or later and nothing else.
+The scripts need Python 3.10 or later and nothing else; each prints its options with `--help`.
 
 ## Two layers
 
@@ -195,17 +182,7 @@ The scripts need Python 3.10 or later and nothing else.
 | Outer | what gets built, when work stops for review, whether it lands, what the operator decides | trio |
 | Inner | how a worker writes and proves the code inside one batch | [pstack](https://github.com/cursor/plugins/tree/main/pstack) when installed, otherwise trio's built-in rules |
 
-The contract between the layers is in `layers.md`:
-
-- the kickoff a batch receives and what it returns;
-- which pstack playbook each batch type uses (feature, bug fix, refactoring, perf, hillclimb, visual parity, prototype, investigation);
-- which pstack steps are switched off under trio, such as opening PRs, merging, or using cloud VMs with client data.
-
-To use pstack as the inner layer:
-
-1. Install pstack in the tools that run the builder's workers, and in the reviewer's tool if you want its interrogate and arena skills.
-2. In the project's `0_RULES`, set `Inner layer: pstack (installed in <tools>)`.
-3. Tag every requirement in a plan with a type. The builder copies the matching playbook into each batch kickoff.
+The contract between the layers, the pstack playbook for each batch type and the pstack steps switched off under trio are in [layers.md](skills/trio-workflow/layers.md). To use pstack, install it in the builder's tools and name it under "Inner layer" in the project's `0_RULES`.
 
 ## Delivery: local or PR mode
 
@@ -214,7 +191,7 @@ Each project chooses in its `0_RULES`:
 - **local** (the default): batches merge on your machine, and nothing reaches the remote until you say "merge and push";
 - **pr**: every batch becomes a pull request with CI into `wip/<plan>`, and a plan PR carries the plan into `main`.
 
-Stops work the same in both modes. See `prs.md`.
+Stops work the same in both modes. See [prs.md](skills/trio-workflow/prs.md).
 
 ## About the author
 
@@ -240,9 +217,9 @@ My longer profile is at [yuson95.github.io](https://yuson95.github.io); parts of
 | Path | Content |
 | --- | --- |
 | `skills/trio-workflow/` | The skill; see [What is inside](#what-is-inside) |
-| `tools/install_local.py` | Copy mode: install, check or remove the skill in `~/.claude`, `~/.codex` and `~/.cursor` |
+| `tools/install_local.py` | Copy mode: install, check or remove the skill in `~/.claude`, `~/.agents` and `~/.cursor` |
 | `tests/` | Behavior tests for the scripts and the installer, plus repository self-checks (version, links, skill size, templates, license) |
-| `.github/workflows/tests.yml` | Runs the tests on Linux and Windows for every push and pull request |
+| `.github/workflows/tests.yml` | Runs the tests on Linux and Windows for every push to `main` and every pull request |
 | `docs/QUICKSTART.md`, `docs/QUICKSTART_zh.md` | Step-by-step guides in English and Chinese |
 | `docs/workflow/` | The workflow plate in English and Chinese (PNG, PDF) and the script that draws it |
 | `CHANGELOG.md` | Versions |
@@ -261,7 +238,7 @@ Release a new version:
 1. Edit the skill under `skills/trio-workflow/`.
 2. Raise `metadata.version` in the front matter of `SKILL.md`.
 3. Add a `CHANGELOG.md` entry.
-4. If the workflow changed, redraw the plates with `python docs/workflow/draw_workflow.py --lang en` and `--lang zh`.
+4. If the workflow changed, redraw the plates with `python docs/workflow/draw_workflow.py --lang en` and `--lang zh` (needs matplotlib; `--font-dir` and `--cjk-font` choose the fonts). The script fails when a label leaves the canvas or overlaps another, so commit the plates only after a clean run.
 5. Run the tests. The self-checks fail when the version in `SKILL.md` and the changelog disagree, a link breaks, the skill description passes 450 characters, `SKILL.md` passes 110 lines, or a branch file or script is not reachable from `SKILL.md`.
 6. Commit and push. CI runs the tests on Linux and Windows.
 
@@ -269,7 +246,7 @@ Then update your installed copy with `npx skills update -g`, or, in copy mode, w
 
 ## Origin and credits
 
-The workflow comes from building a private energy-consulting tool in November 2026: a reviewer agent and a builder agent from different vendors, plans with stops, operator walkthroughs, check tiers, and token rules.
+The workflow comes from building a private energy-consulting tool in November 2026: a reviewer agent and a builder agent from different vendors, plans with stops, operator walkthroughs, check tiers, and usage limits.
 
 Several practices are adapted from pstack by poteto (MIT licence, <https://github.com/cursor/plugins/tree/main/pstack>):
 

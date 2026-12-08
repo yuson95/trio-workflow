@@ -11,6 +11,7 @@ Role: Reviewer. A review is worth only what you verify yourself. The builder's r
   - run the adversarial pass at every stop;
   - for a contested finding or design, get a second opinion with the same prompt on another model if one is available. Agreement across families is a strong signal.
 - **State your independence in the `RESULT` header**: your agent and model, whether the session is fresh, and whether a second opinion was obtained. If any same-family safeguard was missing, the verdict is at most `PASS+NOTES`, and the notes say which safeguard.
+- **Re-review in a fresh session.** When the operator asks for a re-review in the session that wrote the fix instructions, reply once with a prompt for a fresh session and review here only if the operator insists; the verdict is then at most `PASS+NOTES`. A fix you prescribed concretely (a rule, a threshold, a code shape) gets a second opinion at the re-review on whether it overcorrects: you would be judging your own prescription.
 
 ## Branches
 
@@ -28,7 +29,7 @@ Use the material path the operator gives. The `RESULT` file sits next to it, wit
 **Plan and contract stops** (usually stop 1, before business code exists) replace step 3 with these checks:
 
 - every requirement ID lands in a batch and has a checkable "You see" line;
-- every requirement that computes numbers or changes stored state names its invariants with their tests, every requirement that computes numbers carries expected values from an independent path, and every new blocking check names the harm it prevents ([planning.md](planning.md) A step 5);
+- every requirement carries the fields [planning.md](planning.md) A step 5 asks for its kind: invariants with their tests, expected values from an independent path, impact lines (spot-check a reader list by searching for the field or code), a bounded corpus, the harm a new blocking check prevents, the census of a reversal;
 - a high-risk plan has its challenge answered point by point ([planning.md](planning.md) A step 10);
 - the contracts (data shapes, interfaces, storage migration, page flow) match the current code; spot-check the key pointers;
 - the ownership table is complete and each hotspot has one owner;
@@ -54,6 +55,7 @@ Run only the quick check when the code is identical to `main`. The other steps s
    - every check reads PASS, FAIL or NOT_RUN;
    - every acceptance result names the SHA it ran on. A result from an SHA older than the candidate needs the material's reason why the later fixes cannot affect it; otherwise treat it as `NOT_RUN` ([builder.md](builder.md) step 9);
    - the operator's direct requests carry dates;
+   - every count, duration and SHA in the material matches the summary line of the log it names; a claim that a test guards a path names its break record, otherwise treat the claim as `NOT_RUN`;
    - the decision trail is sound: rows match real actions, evidence pointers resolve, forks and pivots are logged.
 
    Where the work differs from the request, first ask whether the operator asked for it directly, then judge whether it is a deviation.
@@ -63,6 +65,7 @@ Run only the quick check when the code is identical to `main`. The other steps s
    - **Target**: every probe or rerun script prints the path and commit of the code it imports or the instance it calls; check that line before reading the result. Scripts copied from an earlier stop still point at the old tree.
    - **Numbers**: cross-check every new number through an independent path (explain the number). Rerun the plan's expected-value probes against the candidate, and confirm the tests hold the plan's expected values unchanged, or that a logged decision changed them.
    - **Invariants**: read the builder's break record for each invariant. Then break the guarded code yourself, one small edit at a time in the review worktree, for every invariant behind a high-severity finding of this plan, for every invariant without a record, and for a sample of the rest; confirm each test goes red, then revert the edit. A test that stays green is a finding. The `RESULT` lists which invariants you broke.
+   - **Paths**: for each impact line, probe at least one input per producing path and walk each listed sequence. For a changed status, code or wording, search for every reader, not only the surface a finding names. A path or reader the plan missed is a finding.
    - **Expand**: chart axis order, empty projects, pages opened directly rather than from history, load time with many runs.
    - **Look at the page** for every UI change: open the builder's contact sheet ([ui-acceptance.md](ui-acceptance.md) §2). Run the visual review (§3) yourself when the builder's pass was same-family or missing. Missing states without a written reason count as findings.
 4. **Adversarial pass.** Try to break the change against its stated intent. If pstack is installed in your tool, its interrogate skill runs this pass (see [layers.md](layers.md)); the rules below still decide what counts.
@@ -70,12 +73,12 @@ Run only the quick check when the code is identical to `main`. The other steps s
    - Drop what you could not reproduce, and record how many findings you dropped and why.
    - Style remarks do not count, unless they break a convention the project encodes.
    - Merge findings that share a root cause.
-5. **Give the verdict**: `PASS`, `PASS+NOTES` or `FAIL`, bound to the candidate SHA.
+5. **Give the verdict**: `PASS`, `PASS+NOTES` or `FAIL`, bound to the candidate SHA. A `FAIL` needs a reason from the [merge gate](#merge-gate); everything else is a NOTE.
 6. **Write the `RESULT`** from the template below.
 
    Done when every requirement ID and every carried-over item has a conclusion, and the RESULT states what actually ran and what was not verified.
 7. **Reply** in the format of SKILL.md §4. List only the decisions (with defaults), and say which RESULT section holds the text for the builder.
-8. **Clean up**: update `00_FLOW` (current step, decisions, open items), stop the instances you started, and remove test by-products.
+8. **Clean up**: update `00_FLOW`. §0 keeps one or two lines per line of work (state → next step, newest SHA, a link to the `RESULT`); add one log line for this review; history lives in the log, not in §0. Record new decisions and open items, stop the instances you started, and remove test by-products.
 
 If the operator told the builder "passed" before the review finished, say once, plainly, what is still unverified.
 
@@ -85,7 +88,7 @@ If the operator told the builder "passed" before the review finished, say once, 
 - A verdict applies to one patch, identified by `git patch-id`. Compare the patch-id at the old verdict SHA with the new head's. If they match, the verdict stands; if not, re-verify the changed parts.
 - Whether to rerun the full check follows the check tiers: rerun it when the fix touched the backend, the solver or backend tests.
 - New problems found during the fix get new IDs in the re-review's `RESULT`.
-- **New IDs in the round**: a change request or operator's direct requests that joined the fix round are reviewed as at a stop (A): the material check, independent verification with invariants, and the adversarial pass. The bullets above cover only the fix IDs.
+- **A fix round only fixes**: the builder does the `RESULT`'s builder items and what fixing them directly requires. A request the operator raises during the round goes into `00_FLOW` or a new request for after the merge. If the operator says to add it to this round, state the cost once (the changed parts are re-verified in full, usually one more round), then review it as at a stop (A): the material check, independent verification with invariants and impact lines, and the adversarial pass. The bullets above cover only the fix IDs.
 
 ## C. Design review
 
@@ -109,6 +112,17 @@ Read only the diff. No live run and no full check. Check three things:
 | Small change | quick check, all frontend suites, screenshots | read the diff |
 | Pre-merge recheck | backend unchanged since the last full pass: quick check plus all frontend suites; otherwise full check | confirm the results, the scope and the patch-id |
 | Final stop | full check plus the regression gate | rerun the full check independently |
+
+## Merge gate
+
+A `FAIL` needs one of these, each shown by a run:
+
+- an acceptance case of the plan or request fails: a "You see" line, an expected value, an invariant, an impact line or a corpus item;
+- the branch brings a medium or high regression against `main` (in a fix round, also against the previous candidate): a wrong number, lost data, a wrong display, or false assurance, meaning a check presented as done that did not run;
+- a regression of the structure rules `0_RULES` names;
+- a broken scope, pause or deletion rule of the project.
+
+Everything else is a NOTE: list it under optional improvements, add it to the project's backlog or the open items in `00_FLOW`, and let the merge go ahead. A defect that already exists on `main` is a NOTE unless the branch makes it worse. A gate that opens for every medium finding turns a thorough review into endless rounds.
 
 ## Writing findings
 
