@@ -3,7 +3,7 @@ name: trio-workflow
 description: Trio workflow. An operator decides, a reviewer agent plans and gives independent verdicts at stops, and a builder agent builds in batches with evidence; any agents can take the roles. Use it to set up a project, draft a plan or change request, review a stop, design or small change ("审查…停点N", "复审", "看一下设计", "看一下小改"), merge or clean up ("合并并推送", "只合并不推送", "做收尾"), or run, resume or pause a builder, with or without pull requests.
 license: MIT
 metadata:
-  version: "0.14.0"
+  version: "0.15.0"
   repository: https://github.com/yuson95/trio-workflow
 ---
 
@@ -54,6 +54,7 @@ trio is the outer layer: plans, stops, reviews, merges and the operator's decisi
 | --- | --- |
 | `bootstrap_handoff.py` | Create the handoff files from the templates ([bootstrap.md](bootstrap.md)) |
 | `check_plan.py <plan file>` | Check a plan's structure before handing it over ([planning.md](planning.md) A step 9) |
+| `combine_candidates.py` | Merge a review round's candidates into one throwaway tree for one full check ([review.md](review.md) A step 3) |
 | `heavy_lock.py` | The machine-wide lock for heavy checks: `run`, `run-steps`, `status` ([builder.md](builder.md) step 5) |
 | `log_decision.py` | Append a row to `<KEY>_DECISIONS.tsv` |
 | `screenshot_sheet.py` | Build the page × state contact sheet ([ui-acceptance.md](ui-acceptance.md) §2) |

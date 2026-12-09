@@ -646,5 +646,110 @@ class UsageGuardThreadTests(unittest.TestCase):
         self.assertIn("THREADS none active", result.stdout)
 
 
+GIT_IDENTITY = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid", "GIT_CONFIG_COUNT": "0"}
+REGENERATE = (f'"{sys.executable}" -c ' "\"import json,os;f=json.load(open('manifest.json'))['files'];"
+              "open('generated.txt','w').write(','.join(sorted(f))+'|'+os.environ['TRIO_COMBINE_BASE'][:8])\"")
+
+
+class CombineCandidatesTests(unittest.TestCase):
+    """A base with a manifest and a generated file; candidates branch from it."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.commit({"a.txt": "a\n", "b.txt": "b\n", "generated.txt": "a,b\n",
+                     "manifest.json": json.dumps({"version": 1, "files": {"a.txt": 1, "b.txt": 1}}, indent=2) + "\n"}, "base")
+        self.base = self.git("rev-parse", "HEAD").stdout.strip()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(["git", *args], cwd=cwd or self.repo, capture_output=True, text=True,
+                              encoding="utf-8", env=dict(os.environ, **GIT_IDENTITY), check=True)
+
+    def commit(self, files, message):
+        for name, text in files.items():
+            (self.repo / name).write_text(text, encoding="utf-8", newline="\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    def candidate(self, name, files, manifest):
+        self.git("checkout", "-q", "-b", name, self.base)
+        current = json.loads((self.repo / "manifest.json").read_text(encoding="utf-8"))
+        current["files"].update(manifest)
+        files = {**files, "manifest.json": json.dumps(current, indent=2) + "\n",
+                 "generated.txt": ",".join(sorted(current["files"])) + "\n"}
+        self.commit(files, name)
+        self.git("checkout", "-q", "main")
+        return self.git("rev-parse", name).stdout.strip()
+
+    def combine(self, *candidates, extra=()):
+        out = self.root / "combined"
+        result = run("combine_candidates.py", "--repo", str(self.repo), "--base", self.base, "--out", str(out),
+                     "--entries", "manifest.json:files", "--generated", "generated.txt", *extra, *candidates,
+                     env=GIT_IDENTITY)
+        return result, out
+
+    def merging(self, tree):
+        git_dir = Path(self.git("rev-parse", "--absolute-git-dir", cwd=tree).stdout.strip())
+        return (git_dir / "MERGE_HEAD").exists()
+
+    def test_candidates_merge_with_each_side_keeping_its_manifest_entries(self):
+        one = self.candidate("one", {"a.txt": "a1\n"}, {"a.txt": 2, "c.txt": 1})
+        two = self.candidate("two", {"b.txt": "b2\n"}, {"b.txt": 2, "d.txt": 1})
+        refs_before = self.git("for-each-ref").stdout
+        result, out = self.combine("one", "two", extra=("--after", REGENERATE))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"MERGED one {one[:8]}", result.stdout)
+        self.assertIn(f"MERGED two {two[:8]}", result.stdout)
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest, {"version": 1, "files": {"a.txt": 2, "b.txt": 2, "c.txt": 1, "d.txt": 1}})
+        self.assertEqual((out / "a.txt").read_text(encoding="utf-8"), "a1\n")
+        self.assertEqual((out / "b.txt").read_text(encoding="utf-8"), "b2\n")
+        # The after command ran once at the end, saw the base, and its change is committed.
+        self.assertEqual((out / "generated.txt").read_text(encoding="utf-8"), f"a.txt,b.txt,c.txt,d.txt|{self.base[:8]}")
+        self.assertEqual(self.git("status", "--porcelain", cwd=out).stdout, "")
+        # No branch or ref moved: the merges live on the detached HEAD only.
+        self.assertEqual(self.git("for-each-ref").stdout, refs_before)
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD", cwd=out).stdout.strip(), "HEAD")
+
+    def test_a_conflict_outside_the_named_files_leaves_that_candidate_alone(self):
+        self.candidate("one", {"a.txt": "a1\n"}, {"a.txt": 2})
+        self.candidate("clash", {"a.txt": "a3\n"}, {"e.txt": 1})
+        result, out = self.combine("one", "clash")
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertIn("ALONE clash", result.stdout)
+        self.assertIn("conflicts: a.txt", result.stdout)
+        self.assertEqual((out / "a.txt").read_text(encoding="utf-8"), "a1\n")
+        self.assertFalse(self.merging(out))
+        self.assertNotIn("e.txt", json.loads((out / "manifest.json").read_text(encoding="utf-8"))["files"])
+
+    def test_an_entry_both_sides_changed_is_listed(self):
+        self.candidate("one", {"a.txt": "a1\n"}, {"a.txt": 2})
+        self.candidate("other", {"b.txt": "b2\n"}, {"a.txt": 3})
+        result, out = self.combine("one", "other")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("both changed, candidate's entry kept: manifest.json:a.txt", result.stdout)
+        self.assertEqual(json.loads((out / "manifest.json").read_text(encoding="utf-8"))["files"]["a.txt"], 3)
+
+    def test_a_failing_after_command_is_reported_and_nothing_more_is_committed(self):
+        self.candidate("one", {"a.txt": "a1\n"}, {"a.txt": 2})
+        result, out = self.combine("one", extra=("--after", f'"{sys.executable}" -c ' "\"open('x.txt','w').write('x');raise SystemExit(4)\""))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("after-command failed", result.stdout)
+        self.assertIn("?? x.txt", self.git("status", "--porcelain", cwd=out).stdout)
+
+    def test_an_existing_output_directory_is_refused(self):
+        (self.root / "combined").mkdir()
+        result, _ = self.combine("main")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("exists", result.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

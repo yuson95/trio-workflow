@@ -10,6 +10,7 @@ Generic process, parallel and limit rules live in the trio-workflow skill (`buil
 3. **Checks**: quick command <…>; full command <…> and its duration; report summary lines only; a missing environment is `NOT_RUN`.
    - Heavy-check lock: `{{lock}}`. How it is used: `builder.md` step 5.
    - Heavy-run environment: required <NAME=value, …>; forbidden <NAME, …>; rules file for `TRIO_HEAVY_ENV`: <path>. Quick checks while a heavy run is on: <reduced parallelism, or wait>.
+   - Combining candidates for one review full check (`review.md` A step 3): manifests merged entry by entry `--entries <path:key>`; regenerated files `--generated <path>` with `--after "<command>"`.
    - Acceptance checks at the final stop, beyond the full check: <regression gate, recomputation, first-save replay, release build, screenshot matrix>.
 4. **Verification recipe**: path to Launch / Doctor / Drive / Evidence / Cleanup and the feature map: <…>.
 5. **Data and isolation**: data root <…>; isolated instance command <own port, own projects folder>; the operator's service: {{service}} (never touch it); secrets: <where they live, how checks read them>; production systems: <none / read-only>.

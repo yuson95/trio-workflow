@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.0 (2026-12-09)
+
+One review round on a project had four code candidates. The reviewer ran four full checks, one after another under the lock: about 2 hours 20 minutes, while another review's probes waited 1 hour 45 minutes behind them. Every candidate merges in the same step after the review, and the merge gets its own full check, so one check on the candidates together answers the same question. The operator asked to combine them and to write it into trio.
+
+- **One full check per review round** (review.md A step 3, `combine_candidates.py`, `0_RULES` templates item 3): with two or more code candidates, the reviewer merges them into a detached throwaway worktree and runs the full check once. Only the bookkeeping files the project names are resolved: manifests entry by entry, each side keeping its own entries, and generated files by a command run after the merges. A candidate that conflicts anywhere else is marked `ALONE` and checked on its own. A failure is traced by rerunning the failing tests per candidate. On the project, the same four candidates combined in 1.5 minutes, with every entry kept and the project's provenance, reader-map and architecture checks passing.
+
 ## 0.14.0 (2026-12-08)
 
 From two weeks of one project's work: 18 code reviews, 9 with a FAIL, 20 defects that blocked a merge, and the decision trails of 7 lines of work. 13 of the 20 defects sat on a path or a reader nobody had listed. Builders spent 20–30% of each line's span building; the rest went to reviews and waiting, and about 13 heavy runs were lost to a wrong environment. The operator asked to write all eight lessons in.

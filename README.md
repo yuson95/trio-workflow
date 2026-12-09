@@ -167,6 +167,7 @@ Put the absolute path of `skills/trio-workflow/SKILL.md` into the agent's system
 | `scripts/bootstrap_handoff.py` | Creates a project's handoff folder from the templates, with names filled in; never overwrites |
 | `scripts/heavy_lock.py` | Machine-wide lock so heavy checks never overlap; stops hung runs, refuses a wrong environment before the lock, and runs a worker's steps file under one hold |
 | `scripts/log_decision.py` | Appends one row to a plan's decision trail |
+| `scripts/combine_candidates.py` | Merges a review round's code candidates into one throwaway tree, so the full check runs once; resolves only the bookkeeping files the project names |
 | `scripts/check_plan.py` | Checks a plan's structure: the required requirement lines (including invariants and impact), prototypes for review-gated items, defaults, file ownership |
 | `scripts/screenshot_sheet.py` | Builds the page × state contact sheet, `main` beside the candidate |
 | `scripts/usage_guard.py` | Before a fan-out, turns the usage left in each window into `FULL`, `ONE_WORKER` or `PAUSE`; reads Codex's own record or numbers you give |
