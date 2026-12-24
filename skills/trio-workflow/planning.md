@@ -29,7 +29,7 @@ Role: Reviewer. Plans and change requests are the builder's only source of requi
    - a **prototype** for every review-gated requirement: an HTML mockup, an annotated screenshot or an operator-supplied reference, confirmed at stop 1 (see [ui-acceptance.md](ui-acceptance.md) §1);
    - verification:
      - **unit**: the tests that gain cases;
-     - **live**, for a review-gated requirement only: one scenario through the verification recipe, with its screenshot or output and a pass predicate;
+     - **live**, for a requirement whose flow saves or computes data: one automated scenario through the verification recipe, with its screenshot or output and a pass predicate. A display-only change relies on the operator's look and unit tests; automated drivers were the most rerun checks on one project;
      - **perf**, for a performance requirement only: the metric, a baseline measured on `main` first, the number that fails, and one timing method fixed before the batch starts.
 
    Ask for the fewest checks that would catch a wrong result: every extra field costs each batch and each review, and most never fail.
@@ -60,7 +60,7 @@ Role: Reviewer. Plans and change requests are the builder's only source of requi
 
    Done when every batch has owned files and dependencies, and every hotspot has exactly one owner.
 9. **Check the plan's structure**: run `python <skill dir>/scripts/check_plan.py <plan file>` and fix every line it prints until it reports `CHECK_PLAN ok`.
-   - It checks the required requirement labels (type, "You see", impact, unit verification, review gate; live verification and a prototype where gated), a default for every decision, and one owner batch per file unless the file is append-only.
+   - It checks the required requirement labels (type, "You see", impact, unit verification, review gate; a prototype where gated), a default for every decision, and one owner batch per file unless the file is append-only.
    - It recognizes these labels in a Chinese plan: 类型, 你会看到, 不变量, 影响, 单元验证, 实际操作验证, 走查, 原型; and in section titles: 需求, 决定, 批次, 独占文件, 依赖, 追加型.
 10. **Get a challenge for a high-risk plan.** A plan that changes a storage format, a core calculation, a security boundary or a contract between lines gets one challenge before stop 1, so its author is not the only judge of its design. One challenge is enough: further outside reviews of the plan happen only on the operator's request, and stop 1 catches the rest against the code. One plan went through five reviews and about 370 edits before stop 1.
     - Write a prompt into `PROMPTS` that gives the plan and its code pointers, not your reasoning, and asks what would make the plan fail. The operator runs it on another model family, or on a fresh session when no other family is available.
@@ -96,7 +96,7 @@ Which general rules bind this plan; which items the UI conventions bind; what is
 - Blocking check (only if one is added): <the harm it prevents; why a label would not do>
 - Reverses (only if it reverses an existing behavior): <the old behavior; the census command; the test lines and contract cases it found>
 - Verify, unit: <test file and the case it gains>
-- Verify, live (review-gated only): <scenario via the verification recipe; screenshot or output; pass when …>
+- Verify, live (flows that save or compute data): <scenario via the verification recipe; screenshot or output; pass when …>
 - Verify, perf (performance requirement only): <metric; baseline on main first; failing number; timing method>
 - Review gate: operator walkthrough / none
 - Prototype (review-gated only): <path to mockup or annotated screenshot>

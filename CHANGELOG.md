@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.17.0 (2026-12-24)
+
+A second round of cuts, the low-risk ones and one the operator chose from the medium ones:
+
+- **Pre-merge recheck** (review.md check tiers): no second full check when the tree being merged is the exact commit whose builder log the reviewer verified and `main` has not moved since.
+- **Builder mutations** (layers.md rule 5, builder.md stop material): a deliberate break only for invariants that guard calculated results; no mutation batches. Reviewer mutations had found no merge-blocking defect in about 250 tries.
+- **One quick check per integration** (builder.md step 6): the worker runs its batch's tests, the lead runs the quick check once on the merged tree; the verifier reads the diff instead of rerunning the same suites.
+- **Browser suites at the final stop** (review.md check tiers): only the suites the change touches, and a suite on the base only when it fails on the candidate. The full candidate-and-base run had found one defect in two months.
+- **Automated live scenarios** (planning.md A step 5, layers.md rule 6, `check_plan.py`): only for flows that save or compute data; display-only changes rely on the operator's look and unit tests. Drivers were the most rerun checks.
+
 ## 0.16.0 (2026-12-24)
 
 Fewer test points. Every lesson since 0.3 had added a check and none had removed one, until a requirement carried 14 to 19 verification items and a stop ran the same checks twice. The operator found testing and review too long and asked to keep only checks that find problems. Two counts on one project, about 35 defects that blocked a merge over two months, decided what stays: the reviewer's own probes on paths, readers and neighbouring inputs found most of them, second opinions about ten (all on calculations and recognition rules), the builder's screenshots and real-model runs three, the operator's look at the app one. About 40 reviewer reruns of the builder's full check and about 250 reviewer mutations found none.

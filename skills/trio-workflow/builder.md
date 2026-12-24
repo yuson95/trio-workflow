@@ -48,7 +48,7 @@ Role: Builder. The lead coordinates, integrates and reports, and never writes th
      - A change outside them is taken out of the batch and passed to the owner as a request.
      - Log a `violation` row in the decision trail.
      - A fresh worker redoes anything the removal broke; this does not count as a retry.
-   - A verifier that did not write the code runs the quick check and the batch's tests, and drives the batch's live scenarios.
+   - The worker runs its batch's tests; after the merge into `wip/<plan>` the lead runs the quick check once on the merged tree. A verifier that did not write the code reads the diff and drives the batch's live scenario, where it has one.
    - Read the diff and the evidence, not the worker's summary.
    - Then merge into `wip/<plan>`, update the progress file and the decision trail, and start the next batch.
    - In `pr` delivery mode, all of this happens through one batch PR into `wip/<plan>`: draft PR, CI on every push, the verifier's verdict on the PR, then a squash merge (see [prs.md](prs.md)).
@@ -214,7 +214,7 @@ Append with `python <skill dir>/scripts/log_decision.py <file> <phase> <decision
 - Integration wip/<key> @ <sha>; base main @ <sha>
 - Frozen candidate @ <sha>; fixes after the freeze: <sha, files, which checks reran> / none
 ## 1. Goal (restated)
-## 2. Requirement IDs and status (implemented and verified / implemented, not verified / not done or limited); for each invariant and impact line, the test or probe and the handoff with its break record
+## 2. Requirement IDs and status (implemented and verified / implemented, not verified / not done or limited); for each invariant and impact line, the test or probe, and the break record for invariants that guard calculated results
 ## 3. Checks, each PASS / FAIL / NOT_RUN, with the SHA it ran on, summary lines and log paths; counts, durations and SHAs copied from the log, never retyped
 ## 4. Live evidence (scenario → screenshot or output → pass/fail)
 ## 5. Main changed files

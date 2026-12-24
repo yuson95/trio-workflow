@@ -5,7 +5,7 @@ Checks:
   1. Every requirement block (### <ID> ... under the requirements section) has
      a type, a "You see" line, impact lines (or "none"), unit verification and
      a review gate; a review-gated requirement (gate other than "none") also
-     needs live verification and a prototype. Invariants are optional.
+     needs a prototype. Invariants and live verification are optional.
   2. Every decision row has a default.
   3. In the batches table, no file is owned by two batches unless it is listed
      as append-only, and every dependency names a batch that exists.
@@ -36,7 +36,6 @@ DEPENDS_HEADERS = ("depends on", "依赖")
 APPEND_ONLY_MARKERS = ("append-only", "追加型")
 EMPTY_DEFAULTS = {"", "-", "—", "tbd", "?", "待定"}
 PROTOTYPE = ("Prototype", "原型")
-LIVE = ("Verify, live", "实际操作验证")
 GATE_VALUE = re.compile(r"(?:Review gate|走查)\s*\**\s*[:：]\s*(.*)")
 NO_GATE = {"none", "no", "-", "—", "无", "不需要", "否"}
 BACKTICK = re.compile(r"`([^`]+)`")
@@ -101,8 +100,6 @@ def check_requirements(lines, start, end, problems):
         gated = gate is not None and gate.group(1).strip().strip("*`").strip().lower() not in NO_GATE
         if gated and not _has_label(body, PROTOTYPE):
             problems.append((first + 1, f"review-gated requirement '{name}' lacks 'Prototype' / '原型'"))
-        if gated and not _has_label(body, LIVE):
-            problems.append((first + 1, f"review-gated requirement '{name}' lacks 'Verify, live' / '实际操作验证'"))
 
 
 def check_decisions(lines, start, end, problems):

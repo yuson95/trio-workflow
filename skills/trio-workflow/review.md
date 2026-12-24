@@ -110,8 +110,8 @@ Read only the diff. No live run and no full check. Check three things:
 | Stop, or first review of a request | full check | check the builder's full-check log; probes on paths and readers; the adversarial pass |
 | Fix round | quick checks while fixing, full check before stopping | check the builder's full-check log; probes on the changed paths |
 | Small change | quick check, all frontend suites, screenshots | read the diff |
-| Pre-merge recheck | — | run the full check once on the tree being merged; confirm the scope and the patch-id. Several candidates merging together: combine them first with `scripts/combine_candidates.py` (`--help` gives the options) and run the one full check on the combined tree |
-| Final stop | full check plus the regression gate | check the builder's logs; run every browser suite once on the candidate and on its base; probes |
+| Pre-merge recheck | — | run the full check once on the tree being merged, unless that tree is the exact commit whose builder full-check log you verified and `main` has not moved since; confirm the scope and the patch-id. Several candidates merging together: combine them first with `scripts/combine_candidates.py` (`--help` gives the options) and run the one full check on the combined tree |
+| Final stop | full check plus the regression gate | check the builder's logs; run the browser suites the change touches on the candidate, and a suite on the base only when it fails on the candidate; probes |
 
 ## Merge gate
 

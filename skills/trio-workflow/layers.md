@@ -102,8 +102,8 @@ The plan tags every requirement with a **type**. The lead copies that type and i
    - reproduce on the real surface;
    - write a failing test first when a cheap test path exists, or else a repro script, and commit it early on the batch branch so a successor starts from the same repro;
    - fix the root cause, not the symptom.
-5. **Test behavior**: assert what a user of the code can observe. Cover each impact line from the kickoff with a test or a probe and name it in the handoff. Copy each expected value from the kickoff into a test unchanged; when the code disagrees, record both in the handoff rather than editing the value. Write each invariant from the kickoff as a test over varied inputs, and see it go red on a deliberately broken version before relying on it. Record the break in the handoff: the edited line, the test that went red, and that the edit was reverted.
-6. **Drive the real surface** through the verification recipe for every review-gated requirement.
+5. **Test behavior**: assert what a user of the code can observe. Cover each impact line from the kickoff with a test or a probe and name it in the handoff. Copy each expected value from the kickoff into a test unchanged; when the code disagrees, record both in the handoff rather than editing the value. Write each invariant from the kickoff as a test over varied inputs. For an invariant that guards a calculated result, see the test go red on a deliberately broken version before relying on it, and record the break in the handoff: the edited line, the test that went red, and that the edit was reverted. Other tests need no break and no mutation batch.
+6. **Drive the real surface** through the verification recipe for every requirement whose flow saves or computes data. A display-only change relies on the operator's look and on unit tests.
 7. **Performance**: measure the baseline on `main` first and explain the number. Heavy runs take the lock.
 8. **Commit** in small units, each ending in a check, in an order that reads as an argument.
 9. **Log** forks, pivots and unit results to the decision trail with `scripts/log_decision.py`.
