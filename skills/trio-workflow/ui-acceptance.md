@@ -19,13 +19,14 @@ It applies to every requirement whose review gate is not "none", that is, every 
   - the narrow-screen layout when the page is used on small screens.
 - **When several layouts are plausible**, show two or three variants side by side and let the operator pick (settle forks by running).
 - **At stop 1** the operator confirms the prototype or picks a variant. Record the choice as a decision, with the prototype path.
+- **Show the operator before acceptance.** As soon as a page the operator will see has changed, send the real page (the address) or screenshots of the touched states, and wait for "looks right" before the acceptance pass. On one project every automated check passed on an icon set that the operator rejected at first sight.
 - `scripts/check_plan.py` reports a review-gated requirement that has no prototype line.
 
 ## 2. Screenshot matrix (builder, before the walkthrough and at every stop that changes UI)
 
-- **Two captures** ([builder.md](builder.md) step 9). The discovery capture, early, finds defects while batches are still open. The acceptance capture, on the frozen candidate, is the stop's evidence. The acceptance capture retakes the candidate side only; keep the `main` side unless `main` moved.
+- **One capture, at acceptance**, on the frozen candidate ([builder.md](builder.md) step 9); the operator's early look (§1) replaces an early capture. Retake only the candidate side; keep the `main` side unless `main` moved.
 - **Pages**: every page the stop changed. Take them from the diff and from the plan's "You see" lines.
-- **States**, by default (the plan may add more):
+- **States**: only those the change touches. Start from one language, one width and a complete synthetic project (`full`); add `empty` or `many` when the change concerns them, `narrow` for pages used on small screens, and a second language when labels changed. A state nobody changed finds nothing and costs a capture each time. The keys:
 
   | State | File-name key |
   | --- | --- |
@@ -40,7 +41,9 @@ It applies to every requirement whose review gate is not "none", that is, every 
 - **Build the contact sheet**: `python <skill dir>/scripts/screenshot_sheet.py <evidence dir> --states empty full many narrow`. It writes `index.html` with one row per page and one column per state, `main` beside the candidate. Each cell is marked `unchanged`, `new`, `removed` or `missing`.
 - **A state that cannot be reached** gets one line in the stop material saying why. A state is never skipped silently.
 
-## 3. Visual review (before the operator sees anything)
+## 3. Visual review (pages the operator has not seen)
+
+Run it on pages the operator has not looked at (§1); the operator's look replaces it.
 
 - **Who**: someone other than the author.
   - Prefer a model from a different family.

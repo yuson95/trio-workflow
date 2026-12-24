@@ -2,7 +2,7 @@
 """Merge several review candidates into one throwaway tree for one heavy check.
 
 A review round with two or more code candidates runs its full check once, on a
-detached worktree that holds them all (review.md A step 3, "Full check").
+detached worktree that holds them all (review.md check tiers, pre-merge recheck).
 Candidates merge in the order given, each as a merge commit on the detached
 HEAD; nothing is pushed and no branch moves.
 

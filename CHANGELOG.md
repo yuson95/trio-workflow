@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.16.0 (2026-12-24)
+
+Fewer test points. Every lesson since 0.3 had added a check and none had removed one, until a requirement carried 14 to 19 verification items and a stop ran the same checks twice. The operator found testing and review too long and asked to keep only checks that find problems. Two counts on one project, about 35 defects that blocked a merge over two months, decided what stays: the reviewer's own probes on paths, readers and neighbouring inputs found most of them, second opinions about ten (all on calculations and recognition rules), the builder's screenshots and real-model runs three, the operator's look at the app one. About 40 reviewer reruns of the builder's full check and about 250 reviewer mutations found none.
+
+- **Reviewer** (review.md A step 3, check tiers, B): checks the builder's full-check log instead of rerunning it; the full check that counts runs once on the tree being merged (combined when several candidates merge). No routine mutation batches, no reruns of the builder's drivers, no independent recomputation unless a number looks wrong. The time goes to path and reader probes. At the final stop the reviewer runs every browser suite once on the candidate and its base, which found one defect.
+- **Second opinions** (review.md Independence): required at stops that change a calculation or a recognition rule, and for contested findings; pages and visuals get the operator's look instead.
+- **Requirement fields** (planning.md A step 5, the template, `check_plan.py`): invariants are optional; impact means write points and readers, each with a test, while paths and sequences are probe targets for the reviewer without a test each; live verification only for review-gated requirements; perf only for a performance requirement, with one timing method fixed before the batch. `check_plan.py` no longer requires invariants or live verification for ungated requirements.
+- **Recognition corpora** stay fixed after stop 1: a later case that real data does not contain is a NOTE. One corpus had grown from 64 cases to 184 over five rounds.
+- **Stops**: two by default; a middle stop only after a data migration or on the operator's request. Three middle stops of one plan found nothing.
+- **Builder** (builder.md step 9, ui-acceptance.md): the operator sees changed pages before the acceptance pass, which replaces the early screenshot matrix and early regression run; screenshots cover only the states a change touches; real-model checks run a small fixed set each round and the full set once; timing only for a performance requirement, without changing the method mid-stop.
+- **Prune checks by yield** (principles.md, merge.md retro): at each retro, checks that found nothing become optional or go.
+
+Less waiting, since builders were working only 20–30% of each line's span:
+
+- **Automatic review handoff** (builder.md step 10, review.md step 7, bootstrap, `0_RULES` templates): where the project allows it, the builder starts a fresh reviewer session with the stop's review prompt, and the reviewer sends the result back to the builder. The operator still answers decisions and authorizes merges.
+- **Requests that land on their own** (planning.md B step 3): requirements that can merge separately go into separate requests or merges.
+- **One outside review of a plan** (planning.md A step 10): the challenge; more only on the operator's request.
+- **Live drivers check themselves first** (builder.md step 5): a no-browser self-check outside the lock, and `--stop-on-fail` with the driver ahead of the full check.
+- **Failing case, not the fix** (review.md, Writing findings): the reviewer names the failing case and the check that must pass, never the rule or code of the fix.
+
 ## 0.15.0 (2026-12-09)
 
 One review round on a project had four code candidates. The reviewer ran four full checks, one after another under the lock: about 2 hours 20 minutes, while another review's probes waited 1 hour 45 minutes behind them. Every candidate merges in the same step after the review, and the merge gets its own full check, so one check on the candidates together answers the same question. The operator asked to combine them and to write it into trio.

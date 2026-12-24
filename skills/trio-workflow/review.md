@@ -9,7 +9,7 @@ Role: Reviewer. A review is worth only what you verify yourself. The builder's r
   - review in a fresh session that holds no build context;
   - read the diff and the evidence, never the builder's summary alone;
   - run the adversarial pass at every stop;
-  - for a contested finding or design, get a second opinion with the same prompt on another model if one is available. Agreement across families is a strong signal.
+  - at a stop that changes a calculation or a recognition rule, and for a contested finding or design, get a second opinion with the same prompt on another model if one is available. Agreement across families is a strong signal. Other stops need none: for pages and visuals the operator's look does that job.
 - **State your independence in the `RESULT` header**: your agent and model, whether the session is fresh, and whether a second opinion was obtained. If any same-family safeguard was missing, the verdict is at most `PASS+NOTES`, and the notes say which safeguard.
 - **Re-review in a fresh session.** When the operator asks for a re-review in the session that wrote the fix instructions, reply once with a prompt for a fresh session and review here only if the operator insists; the verdict is then at most `PASS+NOTES`. A fix you prescribed concretely (a rule, a threshold, a code shape) gets a second opinion at the re-review on whether it overcorrects: you would be judging your own prescription.
 
@@ -59,16 +59,15 @@ Run only the quick check when the code is identical to `main`. The other steps s
    - the decision trail is sound: rows match real actions, evidence pointers resolve, forks and pivots are logged.
 
    Where the work differs from the request, first ask whether the operator asked for it directly, then judge whether it is a deviation.
-3. **Verify independently**, as hard as the check tiers below require:
-   - **Full check**: rerun it in a separate review worktree (`git worktree add --detach <short path outside the repo> <candidate sha>`), in a quiet environment: no browser runs and no large copies meanwhile, and take the heavy-check lock named in `0_RULES` (`scripts/heavy_lock.py ... run --owner <review session> -- <full check command>`). Keep the worktree until the re-review is done and remove it at cleanup.
-     - **Several code candidates in one round**: combine them first and run the full check once. `scripts/combine_candidates.py --repo <checkout> --base <integration head> --out <short new path> <candidates in submission order>` merges them into a detached throwaway worktree, resolving only the bookkeeping files `0_RULES` names (`--entries` for manifests merged entry by entry, `--generated` plus `--after` for regenerated files). A candidate that conflicts anywhere else is marked `ALONE` and gets its own full check. A pass counts for every candidate in the tree; the `RESULT` names the combined SHA and what it holds. On a failure, rerun only the failing tests in each related candidate's own worktree, and run a single candidate's full check only when that still leaves the cause open. The combined tree is never pushed or merged; the merge itself and its full check follow [merge.md](merge.md) as usual. On one project, four candidates checked one by one took about 2 hours 20 minutes and held another review's probes behind the lock for 1 hour 45 minutes; combining the same four took 1.5 minutes.
-   - **Live**: start an isolated instance from the candidate with a synthetic copy, following the verification recipe named in `0_RULES`, and drive the changed pages. Never use the operator's service.
-   - **Target**: every probe or rerun script prints the path and commit of the code it imports or the instance it calls; check that line before reading the result. Scripts copied from an earlier stop still point at the old tree.
-   - **Numbers**: cross-check every new number through an independent path (explain the number). Rerun the plan's expected-value probes against the candidate, and confirm the tests hold the plan's expected values unchanged, or that a logged decision changed them.
-   - **Invariants**: read the builder's break record for each invariant. Then break the guarded code yourself, one small edit at a time in the review worktree, for every invariant behind a high-severity finding of this plan, for every invariant without a record, and for a sample of the rest; confirm each test goes red, then revert the edit. A test that stays green is a finding. The `RESULT` lists which invariants you broke.
-   - **Paths**: for each impact line, probe at least one input per producing path and walk each listed sequence. For a changed status, code or wording, search for every reader, not only the surface a finding names. A path or reader the plan missed is a finding.
+3. **Verify independently**, as hard as the check tiers below require. Spend the time on probes: over two months of reviews on one project, the reviewer's own probes and second opinions found nearly every defect that blocked a merge, while about 40 reruns of the builder's full check and about 250 reviewer mutations found none.
+   - **Paths**: for each impact line, probe at least one input per producing path the plan lists and walk each listed sequence; probe neighbouring inputs the plan did not list. For a changed status, code or wording, search for every reader, not only the surface a finding names. A path or reader the plan missed is a finding.
+   - **The builder's full check**: confirm its log names the candidate SHA, the full-check command in `0_RULES` and its summary line, and that it ran under the lock. Rerun it only when the log is missing, names another SHA, or shows a red the material does not explain. The full check that counts for the merge runs once on the tree being merged (check tiers, pre-merge recheck).
+   - **Target**: every probe script prints the path and commit of the code it imports or the instance it calls; check that line before reading the result. Scripts copied from an earlier stop still point at the old tree.
+   - **Numbers**: confirm the tests hold the plan's expected values unchanged, or that a logged decision changed them. Recompute a number through an independent path only when it looks wrong (explain the number).
+   - **Guards**: read the builder's break records. Break guarded code yourself only where the claim that a test guards a path decides a `FAIL`; a test that stays green there is a finding. Routine mutation batches find test gaps, which are NOTEs.
+   - **Live**: read the builder's screenshots and outputs. Start an isolated instance from the candidate with a synthetic copy (the verification recipe in `0_RULES`; never the operator's service) only to probe a path the builder did not drive; do not rerun the builder's drivers.
    - **Expand**: chart axis order, empty projects, pages opened directly rather than from history, load time with many runs.
-   - **Look at the page** for every UI change: open the builder's contact sheet ([ui-acceptance.md](ui-acceptance.md) §2). Run the visual review (§3) yourself when the builder's pass was same-family or missing. Missing states without a written reason count as findings.
+   - **Look at the page** for every UI change: open the builder's screenshots ([ui-acceptance.md](ui-acceptance.md) §2). The operator's first look comes before the stop (§1); run the visual review (§3) only on pages the operator has not seen.
 4. **Adversarial pass.** Try to break the change against its stated intent. If pstack is installed in your tool, its interrogate skill runs this pass (see [layers.md](layers.md)); the rules below still decide what counts.
    - A finding counts only when a run shows it: a failing test, a repro script, command output or a screenshot, plus the output the intent requires.
    - Drop what you could not reproduce, and record how many findings you dropped and why.
@@ -78,7 +77,7 @@ Run only the quick check when the code is identical to `main`. The other steps s
 6. **Write the `RESULT`** from the template below.
 
    Done when every requirement ID and every carried-over item has a conclusion, and the RESULT states what actually ran and what was not verified.
-7. **Reply** in the format of SKILL.md §4. List only the decisions (with defaults), and say which RESULT section holds the text for the builder.
+7. **Reply** in the format of SKILL.md §4. List only the decisions (with defaults), and say which RESULT section holds the text for the builder. Where `0_RULES` sets the automatic review handoff, also send the builder session "Review result at <RESULT path>" yourself, unless a decision in the RESULT needs the operator's answer first; merges still wait for the operator's words.
 8. **Clean up**: update `00_FLOW`. §0 keeps one or two lines per line of work (state → next step, newest SHA, a link to the `RESULT`); add one log line for this review; history lives in the log, not in §0. Record new decisions and open items, stop the instances you started, and remove test by-products.
 
 If the operator told the builder "passed" before the review finished, say once, plainly, what is still unverified.
@@ -87,7 +86,7 @@ If the operator told the builder "passed" before the review finished, say once, 
 
 - Mark each ID as fixed, not fixed, or not verifiable yet, then run a regression check.
 - A verdict applies to one patch, identified by `git patch-id`. Compare the patch-id at the old verdict SHA with the new head's. If they match, the verdict stands; if not, re-verify the changed parts.
-- Whether to rerun the full check follows the check tiers: rerun it when the fix touched the backend, the solver or backend tests.
+- The builder runs the full check on the new head; check its log as in A step 3.
 - New problems found during the fix get new IDs in the re-review's `RESULT`.
 - **A fix round only fixes**: the builder does the `RESULT`'s builder items and what fixing them directly requires. A request the operator raises during the round goes into `00_FLOW` or a new request for after the merge. If the operator says to add it to this round, state the cost once (the changed parts are re-verified in full, usually one more round), then review it as at a stop (A): the material check, independent verification with invariants and impact lines, and the adversarial pass. The bullets above cover only the fix IDs.
 
@@ -108,11 +107,11 @@ Read only the diff. No live run and no full check. Check three things:
 | Case | Builder runs | Reviewer does |
 | --- | --- | --- |
 | Plan and contract stop (code identical to `main`) | opening checks, quick check | check the contracts and the ownership table; quick check |
-| Stop, or first review of a request | full check | rerun the full check independently, plus live checks and the adversarial pass |
-| Frontend-only fix round | quick checks while fixing, full check before stopping | read the builder's full-check log, run the quick check, live checks; rerun the full check only if the backend changed |
+| Stop, or first review of a request | full check | check the builder's full-check log; probes on paths and readers; the adversarial pass |
+| Fix round | quick checks while fixing, full check before stopping | check the builder's full-check log; probes on the changed paths |
 | Small change | quick check, all frontend suites, screenshots | read the diff |
-| Pre-merge recheck | backend unchanged since the last full pass: quick check plus all frontend suites; otherwise full check | confirm the results, the scope and the patch-id |
-| Final stop | full check plus the regression gate | rerun the full check independently |
+| Pre-merge recheck | — | run the full check once on the tree being merged; confirm the scope and the patch-id. Several candidates merging together: combine them first with `scripts/combine_candidates.py` (`--help` gives the options) and run the one full check on the combined tree |
+| Final stop | full check plus the regression gate | check the builder's logs; run every browser suite once on the candidate and on its base; probes |
 
 ## Merge gate
 
@@ -128,7 +127,7 @@ Everything else is a NOTE: list it under optional improvements, add it to the pr
 ## Writing findings
 
 - **Before code exists** (plan and contract stops, design reviews): a finding is one of three things: a contradiction with the current code, with its pointer; the output of a probe or prototype you ran; a decision for the operator, with a default. Settle an imagined risk with a probe, or leave it out. Risks imagined about unbuilt code are where review drifts into nitpicking and speculative scope.
-- **Each finding**: ID (`<plan prefix>-NN`) and priority (high, medium, low); location; trigger and evidence (the run that shows it); expected; actual; impact; smallest fix direction; acceptance check. Give a direction, not a patch.
+- **Each finding**: ID (`<plan prefix>-NN`) and priority (high, medium, low); location; trigger and evidence (the run that shows it); expected; actual; impact; smallest fix direction; acceptance check. Give a direction, not a patch: name the failing case and the check that must pass, never the rule, pattern or code of the fix. On one project the reviewer's own recognition rules caused three fix rounds in a row and ended in a stop-loss.
 - **Three groups**:
   - confirmed defects;
   - risks to verify, written as investigation tasks;

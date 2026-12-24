@@ -42,9 +42,9 @@ class CheckPlanTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         out = result.stdout
         self.assertIn("lacks 'You see'", out)
-        self.assertIn("lacks 'Verify, live'", out)
-        self.assertIn("'R1 Show the yearly total' lacks 'Invariants'", out)
-        self.assertNotIn("'R2 Add a stale-result banner' lacks 'Invariants'", out)
+        self.assertNotIn("lacks 'Invariants'", out)
+        self.assertNotIn("'R1 Show the yearly total' lacks 'Verify, live'", out)
+        self.assertIn("review-gated requirement 'R2 Add a stale-result banner' lacks 'Verify, live'", out)
         self.assertIn("'R1 Show the yearly total' lacks 'Impact'", out)
         self.assertNotIn("'R2 Add a stale-result banner' lacks 'Impact'", out)
         self.assertIn("decision 'D-1' has no default", out)

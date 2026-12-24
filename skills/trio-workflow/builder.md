@@ -40,6 +40,7 @@ Role: Builder. The lead coordinates, integrates and reports, and never writes th
      - **Workers leave the waiting to the lead.** A worker runs a heavy check with `--wait 0`. When the lock is busy (exit 3), it writes the runs into `batch-notes/<batch>_heavy-steps.json` (command, log, expected summary lines; see `heavy_lock.py --help`), checks the file with `run-steps --dry-run`, and hands back `NEEDS_HEAVY_RUN` with the path. The lead runs the files in one queue at integration: `heavy_lock.py --lock <path> run-steps --owner <lead> --steps <file> --wait 7200`, reading only the `STEP` summary lines. A failed step goes to a fix worker with its log path.
      - A hung run must not hold the lock. `run` stops the command's whole process tree and releases the lock after 30 minutes without output, and exits 124. A command that writes to its own log file gets `--watch <log>`, so the log's growth counts as output. For a command that is legitimately quiet for longer, raise `--idle-minutes`; never turn it off for browser or screenshot runs.
      - An idle stop is a failed run: record it as `NOT_RUN` with the reason, find what hung, and rerun.
+     - **Live drivers check themselves first.** Before a driver joins the lock queue, it runs its no-browser self-check outside the lock (the recipe's Doctor: the instance starts, its pages answer, a synthetic import goes through), and its steps file uses `--stop-on-fail` with the driver ahead of the full check. Most failed driver runs fail on the harness, not on the product.
      - **Check the environment before the lock.** `0_RULES` names the variables a heavy run needs and the ones it must not have. Pass them as `--require-env` and `--forbid-env`, put them in the steps file (`require_env`, `forbid_env`), or point `TRIO_HEAVY_ENV` at the project's rules file. The run then refuses with exit 5 before it takes the lock, instead of failing after a whole locked run.
      - **Keep the load down during a heavy run.** Before a quick check, a worker runs `heavy_lock.py --lock <path> status --exit-code`. While it exits 3, a heavy run is on: the worker runs its quick check at the reduced parallelism `0_RULES` names, or waits. Workers testing beside a full check have made it three times slower and failed it on load timeouts.
 6. **Integrate each batch**:
@@ -59,16 +60,13 @@ Role: Builder. The lead coordinates, integrates and reports, and never writes th
    - Stop early only for a blocker that halts all remaining work.
    - Requests the operator gives you directly: do them, and mark them "operator's direct request" with the date in the stop material. During a fix round a new request waits for the next batch, unless the operator says to add it to this round ([review.md](review.md) B).
 9. **Verify in two passes.** A check either finds defects or proves the candidate the reviewer will see. A proof run before the code stops changing has to run again, so the two kinds run at different times.
-   - **Discovery pass**, early: as soon as the batches that change a page or a form are integrated, and before any walkthrough in the middle of the plan:
-     - capture the screenshot matrix and run the visual review ([ui-acceptance.md](ui-acceptance.md) §2–3);
-     - replay the first save of each new or changed form;
-     - run the regression gate once, so breaks surface while batches are still open.
-
-     Fix the findings in normal batches. These results guide the work; they are not stop evidence.
+   - **Discovery pass**, early: as soon as the batches that change a page or a form are integrated, show the operator the real page or screenshots of the states the change touches ([ui-acceptance.md](ui-acceptance.md) §1), and replay the first save of each new or changed form. Fix what comes back in normal batches. These results guide the work; they are not stop evidence.
    - **Freeze**: once every batch for the stop is integrated, the discovery fixes and the handoff doc included, record the candidate SHA in the progress file and add a `decision` row "freeze <sha>". After the freeze, only fixes for findings of the acceptance pass or the walkthrough go in.
    - **Acceptance pass**, once per stop, on the frozen candidate:
-     - the checks the plan lists for the stop; at the final stop, the regression gate and every independent recomputation, first-save replay and release build the plan or the stop-1 `RESULT` asks for;
-     - for a stop that changes UI, the screenshot matrix and the contact sheet (ui-acceptance §2), the visual review of the new captures (§3), and the isolated instance for the walkthrough, with one prepared synthetic project per state (own port, own projects directory). Give the operator the address, the page list in walking order and the contact sheet (§4).
+     - the checks the plan lists for the stop, and the full check last (step 10);
+     - for a stop that changes UI, screenshots of the states the change touches (ui-acceptance §2) and the isolated instance for the walkthrough, with one prepared synthetic project per state (own port, own projects directory). Give the operator the address, the page list in walking order and the screenshots (§4);
+     - checks that call a real model run a fixed small set (about 20 cases) in each round, and the full set once, at the final stop;
+     - timing runs only for a performance requirement, with the method the plan fixed; never change the method in the middle of a stop.
 
      Each result names the SHA it ran on.
    - **A fix after the freeze** makes a new candidate SHA. Rerun every acceptance check that covers a file the fix changed. A result from the earlier SHA stays valid only where the stop material says why the fix cannot affect it. Fix what the walkthrough finds before the stop.
@@ -76,7 +74,8 @@ Role: Builder. The lead coordinates, integrates and reports, and never writes th
     - run the full check last, on the final candidate SHA, in a quiet environment, under the lock;
     - optionally, ask a different model family to scan the decision trail and list what the operator should look at;
     - write the stop material from the template, then reply with one line, "Reached stop N, material at <path>", and stop.
-11. **On "Review result at …RESULT.md"**: fix by ID on the same branch. Write a fix note per ID (what changed, how it was verified), then continue or stop for the re-review, as the RESULT says.
+    - **Automatic review handoff**, where `0_RULES` sets it: start a fresh reviewer session yourself with the stop's review prompt from `PROMPTS` and the material path, and nothing else from your context, so the review stays independent. Tell the operator in one line that the review started. Waiting for someone to relay one line can cost hours, overnight a whole night.
+11. **On "Review result at …RESULT.md"** (from the operator, or from the reviewer where the handoff is automatic): fix by ID on the same branch. Write a fix note per ID (what changed, how it was verified), then continue or stop for the re-review, as the RESULT says.
 
 Boundaries: [SKILL.md](SKILL.md) §4. The kickoff's forbidden actions bind the lead as well: the operator's service and client project folders stay untouched.
 

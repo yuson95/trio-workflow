@@ -10,7 +10,7 @@ Role: whichever agent the operator names as reviewer. The goal is a working hand
    - handoff directory location (default: outside the repo, next to the data root);
    - **roles**: which agent and tool plays Reviewer and which plays Builder, and whether they belong to the same model family;
    - **inner layer**: pstack, and in which tools it is installed, or the built-in rules (see [layers.md](layers.md));
-   - how messages travel between agents (default: the operator relays a one-line pointer to a file);
+   - how messages travel between agents: the operator relays a one-line pointer to a file (default), or the agents start and message each other directly where the tool allows it (automatic review handoff, [builder.md](builder.md) step 10);
    - **delivery**: `local` (default) or `pr`, meaning batch PRs into `wip/<plan>` with CI and a plan PR into `main`; in `pr` mode, also the standing authorization (see [prs.md](prs.md));
    - the operator's authorization phrases (defaults: "合并并推送", "只合并不推送", "做收尾");
    - the operator's running service: port and restart method;
